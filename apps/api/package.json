@@ -10,23 +10,33 @@
   ],
   "scripts": {
     "dev": "tsx watch --conditions=@fena/source --env-file-if-exists=../../.env src/index.ts",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsx scripts/copy-assets.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "db:migrate": "tsx --conditions=@fena/source --env-file-if-exists=../../.env src/migrate.ts",
-    "db:seed": "tsx --conditions=@fena/source --env-file-if-exists=../../.env src/seed.ts"
+    "db:seed": "tsx --conditions=@fena/source --env-file-if-exists=../../.env src/seed.ts",
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@fastify/cors": "11.4.3",
     "@fena/domain": "workspace:*",
-    "@fena/shared": "workspace:*"
+    "@fena/shared": "workspace:*",
+    "bullmq": "6.7.8",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.8",
+    "ioredis": "6.0.0",
+    "pg": "8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "tsx": "^4.23.15",
     "typescript": "~5.9.3",
-    "vitest": "^5.1.2",
-    "tsx": "^4.23.15"
+    "vitest": "^5.1.2"
   }
 }

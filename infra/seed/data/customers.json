@@ -1,0 +1,81 @@
+[
+  {
+    "id": "cus_001",
+    "name": "Olivia Bennett",
+    "email": "olivia.bennett@example.co.uk",
+    "deliveryCountry": "GB",
+    "orderCurrency": "GBP",
+    "completedOrdersCount": 4,
+    "abandonedOrdersCount": 1,
+    "discountCoupons": [
+      { "code": "WELCOME10", "expired": false, "discountPercentage": 10, "category": null },
+      { "code": "SOFA15", "expired": false, "discountPercentage": 15, "category": "furniture" },
+      { "code": "SUMMER25", "expired": true, "discountPercentage": 25, "category": null }
+    ]
+  },
+  {
+    "id": "cus_002",
+    "name": "Liam O'Connor",
+    "email": "liam.oconnor@example.ie",
+    "deliveryCountry": "IE",
+    "orderCurrency": "EUR",
+    "completedOrdersCount": 2,
+    "abandonedOrdersCount": 0,
+    "discountCoupons": [
+      { "code": "WELCOME10", "expired": false, "discountPercentage": 10, "category": null },
+      { "code": "TECH20", "expired": false, "discountPercentage": 20, "category": "electronics" }
+    ]
+  },
+  {
+    "id": "cus_003",
+    "name": "Amelia Clarke",
+    "email": "amelia.clarke@example.com",
+    "deliveryCountry": "GB",
+    "orderCurrency": "GBP",
+    "completedOrdersCount": 0,
+    "abandonedOrdersCount": 0,
+    "discountCoupons": []
+  },
+  {
+    "id": "cus_004",
+    "name": "Seán Murphy",
+    "email": "sean.murphy@example.ie",
+    "deliveryCountry": "IE",
+    "orderCurrency": "EUR",
+    "completedOrdersCount": 7,
+    "abandonedOrdersCount": 3,
+    "discountCoupons": [
+      { "code": "LOYAL30", "expired": false, "discountPercentage": 30, "category": "furniture" },
+      { "code": "SPRING5", "expired": true, "discountPercentage": 5, "category": "electronics" }
+    ]
+  },
+  {
+    "id": "cus_005",
+    "name": "Harry Patel",
+    "email": "Harry.Patel@example.co.uk",
+    "deliveryCountry": "GB",
+    "orderCurrency": "GBP",
+    "completedOrdersCount": 1,
+    "abandonedOrdersCount": 2,
+    "discountCoupons": [
+      {
+        "code": "GADGET12",
+        "expired": false,
+        "discountPercentage": 12.5,
+        "category": "electronics"
+      }
+    ]
+  },
+  {
+    "id": "cus_006",
+    "name": "Niamh Walsh",
+    "email": "niamh.walsh@example.com",
+    "deliveryCountry": "GB",
+    "orderCurrency": "EUR",
+    "completedOrdersCount": 0,
+    "abandonedOrdersCount": 1,
+    "discountCoupons": [
+      { "code": "HOME8", "expired": false, "discountPercentage": 8, "category": "furniture" }
+    ]
+  }
+]
