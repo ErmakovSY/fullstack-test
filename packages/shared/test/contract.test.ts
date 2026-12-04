@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  ApiErrorResponseSchema,
+  ApiErrorSchema,
   ERROR_CODES,
   ERROR_HTTP_STATUS,
   type EndpointDefinition,
@@ -13,6 +13,8 @@ import {
   StartPaymentResponseSchema,
   CustomerLookupResponseSchema,
   apiError,
+  isApiErrorResponse,
+  ERROR_CODES_WITH_DETAILS,
   buildOpenApiDocument,
   buildPath,
   endpoints,
@@ -88,13 +90,27 @@ describe('error bodies', () => {
       apiError('CUSTOMER_NOT_FOUND', 'Unknown customer', 'req-2'),
       apiError('INTERNAL_ERROR', 'Oops'),
     ];
-    for (const body of bodies) expect(ApiErrorResponseSchema.parse(body)).toEqual(body);
-    expect(bodies[0]?.error.requestId).toBe('req-1');
-    expect(bodies[5]?.error.requestId).toBe('req-2');
+    for (const body of bodies) expect(ApiErrorSchema.parse(body)).toEqual(body);
+    expect(bodies[0]?.requestId).toBe('req-1');
+    expect(bodies[5]?.requestId).toBe('req-2');
+  });
+
+  it('is flat: code, message and requestId at the top level, details nested', () => {
+    const body = apiError('OUT_OF_STOCK', 'Not enough stock', { productIds: ['p1'] }, 'req-9');
+    expect(body).toEqual({
+      code: 'OUT_OF_STOCK',
+      message: 'Not enough stock',
+      requestId: 'req-9',
+      details: { productIds: ['p1'] },
+    });
+    expect(isApiErrorResponse(body)).toBe(true);
+    expect(isApiErrorResponse({ error: body })).toBe(false);
+    expect(ERROR_CODES_WITH_DETAILS).toContain('PRICE_CHANGED');
+    expect(ERROR_CODES_WITH_DETAILS).not.toContain('ORDER_NOT_FOUND');
   });
 
   it('rejects unknown codes, missing details and details with the wrong shape', () => {
-    const parse = (error: unknown) => ApiErrorResponseSchema.safeParse({ error }).success;
+    const parse = (body: unknown) => ApiErrorSchema.safeParse(body).success;
     expect(parse({ code: 'NOPE', message: 'x', requestId: 'r' })).toBe(false);
     expect(parse({ code: 'OUT_OF_STOCK', message: 'x', requestId: 'r' })).toBe(false);
     expect(

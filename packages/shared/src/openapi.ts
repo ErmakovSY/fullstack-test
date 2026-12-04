@@ -2,7 +2,7 @@
 // `pnpm --filter @fena/shared openapi` writes packages/shared/openapi.json; a unit test fails when
 // that file is out of date. JSON Schema 2020-12 (Zod's default target) is what OpenAPI 3.1 uses.
 import { z } from 'zod';
-import { ApiErrorResponseSchema } from './api/error-body.js';
+import { ApiErrorSchema } from './api/error-body.js';
 import { endpoints, type EndpointDefinition } from './endpoints.js';
 import { ERROR_HTTP_STATUS, type ErrorCode } from './errors.js';
 
@@ -103,7 +103,7 @@ function responses(def: EndpointDefinition): JsonObject {
     if (String(status) in out) continue;
     out[String(status)] = {
       description: `Error: ${codes.join(', ')}`,
-      content: { 'application/json': { schema: { $ref: `${COMPONENT_PREFIX}ApiErrorResponse` } } },
+      content: { 'application/json': { schema: { $ref: `${COMPONENT_PREFIX}ApiError` } } },
     };
   }
   return out;
@@ -117,7 +117,7 @@ export interface OpenApiOptions {
 /** Builds the OpenAPI 3.1 document for every endpoint in the registry. */
 export function buildOpenApiDocument(options: OpenApiOptions = {}): JsonObject {
   // Make sure the error envelope is registered even if no endpoint references it directly.
-  void ApiErrorResponseSchema;
+  void ApiErrorSchema;
   const components = z.toJSONSchema(z.globalRegistry, {
     io: 'input',
     unrepresentable: 'any',
@@ -149,7 +149,7 @@ export function buildOpenApiDocument(options: OpenApiOptions = {}): JsonObject {
       title: 'Fena Orders API',
       version: '1.0.0',
       description:
-        'Generated from the Zod schemas in @fena/shared. Money is integer minor units. The customer email travels in the body or the X-Customer-Email header, never in a URL. Every error body is { error: { code, message, requestId, details? } }.',
+        'Generated from the Zod schemas in @fena/shared. Money is integer minor units. The customer email travels in the body or the X-Customer-Email header, never in a URL. Every error body is { code, message, requestId, details? }.',
     },
     servers: [{ url: options.serverUrl ?? 'http://localhost:3000' }],
     paths,

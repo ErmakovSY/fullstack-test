@@ -1,4 +1,4 @@
-// The error response body. Every non-2xx answer is `{ error: { code, message, requestId, details? } }`,
+// The error response body. Every non-2xx answer is `{ code, message, requestId, details? }`,
 // discriminated on `code`, so a client can switch on the code and get typed details.
 import { z } from 'zod';
 import { CouponReasonCodeSchema, ERROR_HTTP_STATUS, type ErrorCode } from '../errors.js';
@@ -60,11 +60,19 @@ const plainCodes = (Object.keys(ERROR_HTTP_STATUS) as ErrorCode[]).filter(
 );
 const plainVariant = z.object({ code: z.enum(plainCodes as [PlainCode, ...PlainCode[]]), ...base });
 
-const apiErrorUnion = z
-  .union([plainVariant, ...detailedVariants])
-  .meta({ id: 'ApiError', description: 'Discriminated on code; see ErrorCode for HTTP statuses.' });
+const apiErrorUnion = z.union([plainVariant, ...detailedVariants]).meta({
+  id: 'ApiError',
+  description:
+    'Body of every non-2xx response, discriminated on code; see ErrorCode for HTTP statuses. `details` is present exactly for the codes that carry it.',
+});
 
-/** Typed error object: `details` exists exactly for the codes that carry it. */
+/** Codes whose error body carries typed `details`. */
+export type DetailedErrorCode = keyof typeof detailed;
+/** Codes whose error body has no `details`. */
+export type PlainErrorCode = Exclude<ErrorCode, DetailedErrorCode>;
+export const ERROR_CODES_WITH_DETAILS = Object.keys(detailed) as DetailedErrorCode[];
+
+/** The error response body: `{ code, message, requestId, details? }` (flat, not wrapped). */
 export type ApiError =
   | {
       [C in DetailedCode]: {
@@ -78,13 +86,13 @@ export type ApiError =
 
 export type ApiErrorDetails<C extends DetailedCode> = z.infer<(typeof detailed)[C]>;
 
-/** Runtime schema for one error object (typed as the precise `ApiError` union). */
+/** Runtime schema for an error body (typed as the precise `ApiError` union). */
 export const ApiErrorSchema = apiErrorUnion as unknown as z.ZodType<ApiError>;
 
-export const ApiErrorResponseSchema = z
-  .object({ error: apiErrorUnion })
-  .meta({ id: 'ApiErrorResponse' }) as unknown as z.ZodType<{ error: ApiError }>;
-export type ApiErrorResponse = { error: ApiError };
+/** True when `body` is a valid error body; narrows to the precise union. */
+export function isApiErrorResponse(body: unknown): body is ApiError {
+  return apiErrorUnion.safeParse(body).success;
+}
 
 /** Builds an error body (used by the API's error handler and by frontend mocks). */
 export function apiError<C extends DetailedCode>(
@@ -92,24 +100,22 @@ export function apiError<C extends DetailedCode>(
   message: string,
   details: ApiErrorDetails<C>,
   requestId?: string,
-): ApiErrorResponse;
-export function apiError(code: PlainCode, message: string, requestId?: string): ApiErrorResponse;
+): ApiError;
+export function apiError(code: PlainCode, message: string, requestId?: string): ApiError;
 export function apiError(
   code: ErrorCode,
   message: string,
   detailsOrRequestId?: unknown,
   requestId?: string,
-): ApiErrorResponse {
+): ApiError {
   if (code in detailed) {
     return {
-      error: {
-        code,
-        message,
-        details: detailsOrRequestId,
-        requestId: requestId ?? 'unknown',
-      } as ApiError,
-    };
+      code,
+      message,
+      requestId: requestId ?? 'unknown',
+      details: detailsOrRequestId,
+    } as ApiError;
   }
   const id = typeof detailsOrRequestId === 'string' ? detailsOrRequestId : 'unknown';
-  return { error: { code, message, requestId: id } as ApiError };
+  return { code, message, requestId: id } as ApiError;
 }
