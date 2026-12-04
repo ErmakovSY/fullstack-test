@@ -1,0 +1,131 @@
+# Hand-over notes
+
+Gate hand-overs, contract changes and requests between agents (DevOps, Backend, Frontend).
+Newest entries first. A change in another agent's area is requested here; the owner makes it.
+
+---
+
+## Gate A — infrastructure ready (DevOps, 2026-12-04)
+
+`pnpm install` and `pnpm build` work on an empty workspace; lint, typecheck and test scripts
+exist and pass; `docker compose up` starts Postgres (with `fena_dev`, `fena_test`,
+`fena_test_template`), `redis-cache` and `redis-queue` with health checks. Branch: `dev`.
+
+### Ports
+
+| Service                   | Host port | In-network address |
+| ------------------------- | --------- | ------------------ |
+| web                       | 5173      | `web:8080`         |
+| api                       | 3000      | `api:3000`         |
+| worker (health only)      | 3001      | `worker:3001`      |
+| payment-sim               | 4001      | `payment-sim:4001` |
+| email-sim (API and inbox) | 4002      | `email-sim:4002`   |
+| postgres                  | 5432      | `postgres:5432`    |
+| redis-cache               | 6379      | `redis-cache:6379` |
+| redis-queue               | 6380      | `redis-queue:6379` |
+| postgres (test profile)   | 5433      | —                  |
+| redis-cache (test)        | 6381      | —                  |
+| redis-queue (test)        | 6382      | —                  |
+
+### Environment variables
+
+All in `.env.example` (copy to `.env`). Apps must read every address from the environment and
+validate it at startup (tab 4, section 13). Names the backend should use:
+
+| Variable                                                                                                             | Used by               | Notes                                                                 |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                                                       | api, worker, migrate  | `postgres://fena:fena@localhost:5432/fena_dev`                        |
+| `TEST_DATABASE_URL`, `TEST_TEMPLATE_DATABASE_URL`                                                                    | integration tests     | `fena_test`, `fena_test_template` (role `fena` has CREATEDB)          |
+| `REDIS_CACHE_URL`, `REDIS_QUEUE_URL`                                                                                 | api, worker           | db index 0                                                            |
+| `TEST_REDIS_CACHE_URL`, `TEST_REDIS_QUEUE_URL`                                                                       | integration tests     | db index 1 + per-worker key prefixes                                  |
+| `API_PORT`, `WORKER_HEALTH_PORT`                                                                                     | api, worker           | listen ports (no generic `PORT`, so one `.env` serves every host app) |
+| `PAYMENT_SIM_PORT`, `EMAIL_SIM_PORT`                                                                                 | simulators            | listen ports                                                          |
+| `WEB_ORIGIN`, `INTERNAL_API_TOKEN`                                                                                   | api                   | CORS origin; token for the internal VAT endpoint                      |
+| `ORDER_EXPIRY_MS`, `SWEEPER_INTERVAL_MS`                                                                             | api, worker           | 600000 / 30000 in dev; 2000 / 1000 in tests                           |
+| `CATALOGUE_CACHE_TTL_SECONDS`, `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`                                              | api                   |                                                                       |
+| `PAYMENT_PROVIDER_URL`, `PAYMENT_PROVIDER_PUBLIC_URL`                                                                | api, worker           | server-to-server base URL vs browser checkout base URL                |
+| `PAYMENT_PROVIDER_API_KEY`, `PAYMENT_WEBHOOK_SECRET`                                                                 | api, worker           | development account on payment-sim                                    |
+| `PAYMENT_WEBHOOK_URL`                                                                                                | payment-sim (compose) | `http://host.docker.internal:3000/webhooks/payments`                  |
+| `PAYMENT_RETURN_URL`                                                                                                 | api                   | browser return after checkout                                         |
+| `EMAIL_PROVIDER_URL`, `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM`                                                         | worker                | development account on email-sim                                      |
+| `PAYMENT_SIM_DATA_DIR`, `EMAIL_SIM_DATA_DIR`                                                                         | simulators            | `/data` in containers (named volume); state files go here             |
+| `PAYMENT_SIM_PUBLIC_URL`, `PAYMENT_SIM_DEV_API_KEY`, `PAYMENT_SIM_DEV_WEBHOOK_SECRET`, `PAYMENT_SIM_DEV_WEBHOOK_URL` | payment-sim           | dev account upserted at every startup                                 |
+| `EMAIL_SIM_DEV_API_KEY`                                                                                              | email-sim             | dev account upserted at every startup                                 |
+| `VITE_API_URL`                                                                                                       | web                   | `http://localhost:3000/api/v1`; Vite reads the root `.env` (`envDir`) |
+| `TEST_INFRA`, `KEEP_TEST_INFRA`                                                                                      | test scripts          | `compose` (default) or `external`; `1` keeps test containers running  |
+
+The simulator variable names are a proposal; the backend may rename them — add a note here and
+DevOps updates `.env.example` and `docker-compose.yml`.
+
+### Commands
+
+```bash
+pnpm install
+pnpm infra:up            # docker compose up -d --build --wait (infra + simulators)
+pnpm dev                 # api, worker, web on the host
+pnpm build | lint | typecheck | test
+pnpm test:integration    # Compose test profile (or TEST_INFRA=external)
+pnpm test:e2e            # full stack in containers + Playwright
+pnpm db:migrate | db:seed
+pnpm stack:up            # docker compose --profile app up -d --build --wait
+pnpm infra:native [up|status|down]   # no-Docker mode (Linux)
+```
+
+### No-Docker mode (cloud workspace, Linux without a Docker daemon)
+
+`pnpm infra:native` (`scripts/native-infra.mjs`) runs the same infrastructure on native
+PostgreSQL 16 and `redis-server` 7, from the same files the containers use:
+
+- starts cluster `16/main` (`pg_ctlcluster`) and applies `infra/postgres/init/01-init.sql`
+  (idempotent: role `fena`/`fena` with CREATEDB, `fena_dev`, `fena_test`, `fena_test_template`
+  marked as template);
+- starts `redis-server infra/redis/redis-cache.conf --port 6379` and
+  `redis-server infra/redis/redis-queue.conf --port 6380` (bound to 127.0.0.1, state and logs in
+  `.native-infra/`, git-ignored);
+- prints a status check (databases present, `maxmemory-policy` and `appendonly` as expected).
+  `pnpm infra:native status` re-checks; `pnpm infra:native down` stops everything.
+
+The ports match the Compose dev ports, so the `.env.example` values work unchanged. In this
+workspace the services are already running. Use:
+
+```bash
+DATABASE_URL=postgres://fena:fena@localhost:5432/fena_dev
+TEST_DATABASE_URL=postgres://fena:fena@localhost:5432/fena_test
+TEST_TEMPLATE_DATABASE_URL=postgres://fena:fena@localhost:5432/fena_test_template
+REDIS_CACHE_URL=redis://localhost:6379/0
+REDIS_QUEUE_URL=redis://localhost:6380/0
+TEST_REDIS_CACHE_URL=redis://localhost:6379/1
+TEST_REDIS_QUEUE_URL=redis://localhost:6380/1
+TEST_INFRA=external pnpm test:integration
+```
+
+Simulators have no native service: in no-Docker mode run them on the host with `pnpm dev:sims`
+(ports 4001 and 4002) before integration tests that need them.
+
+### Conventions the other agents must know
+
+- **ESM + NodeNext.** Every package is `"type": "module"`; relative imports in Node packages need
+  a `.js` extension (`import { x } from './x.js'`). The web app uses bundler resolution.
+- **Workspace packages resolve to source.** `packages/*` export `"@fena/source": "./src/index.ts"`
+  next to `types`/`default` (dist). `tsc` typecheck, Vitest (`vitest.shared.ts`), `tsx`
+  (`--conditions=@fena/source`) and Vite (`resolve.conditions`) use the sources, so nothing must
+  be built first. `pnpm build` uses `tsconfig.build.json` (no custom condition) and emits `dist/`.
+  New packages should copy this layout.
+- **Build contract for containers.** Node apps build to `dist/` and start with
+  `node dist/index.js`; the api also ships `dist/migrate.js` and `dist/seed.js`, which the
+  one-shot `migrate` compose service runs before api and worker start. Keep these entry points.
+  Runtime dependencies must be in `dependencies` (the image is `pnpm deploy --prod`).
+- **Health endpoints.** Compose health checks call `GET /ready` on the api and `GET /health` on
+  worker, payment-sim and email-sim. The placeholders already answer them.
+- **Tests.** Unit tests: `src/**/*.test.ts` or `test/**/*.test.ts` (`pnpm test`). Integration
+  tests: `*.int.test.ts`, run by each package's `test:integration` script
+  (`vitest.integration.config.ts`), which `pnpm test:integration` calls with the TEST_* env set.
+- **Native modules.** pnpm 10 blocks install scripts; add packages such as `better-sqlite3` to
+  `onlyBuiltDependencies` in `pnpm-workspace.yaml` (ask DevOps, or note it here). Node 22's
+  built-in `node:sqlite` avoids the native build entirely.
+- **ESLint.** One root flat config (`eslint.config.js`), type-aware. Frontend: request the React
+  plugins block here and DevOps adds it, or add it yourself in a clearly marked `apps/web` block.
+- **Placeholders.** `apps/*/src/index.ts`, `apps/api/src/{migrate,seed}.ts`,
+  `apps/web/src/main.ts`, `packages/*/src/index.ts` and the two scaffold smoke tests
+  (`packages/shared/src/index.test.ts`, `apps/api/test/workspace.test.ts`) are placeholders:
+  replace or delete them freely.
