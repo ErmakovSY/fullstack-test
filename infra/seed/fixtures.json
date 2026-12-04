@@ -1,0 +1,193 @@
+{
+  "description": "Edge-case fixtures from tab 5, section 3. Loaded in development and tests only (SEED_FIXTURES), never in place of the provided data. Same shapes as the provided data, plus the optional coupon rules and product tax categories that the extended schema supports.",
+  "customers": [
+    {
+      "id": "fx_gb_basic",
+      "name": "Fixture GB Basic",
+      "email": "gb.basic@fixtures.test",
+      "deliveryCountry": "GB",
+      "orderCurrency": "GBP",
+      "completedOrdersCount": 0,
+      "abandonedOrdersCount": 0,
+      "discountCoupons": []
+    },
+    {
+      "id": "fx_ie_eur",
+      "name": "Fixture IE EUR",
+      "email": "ie.eur@fixtures.test",
+      "deliveryCountry": "IE",
+      "orderCurrency": "EUR",
+      "completedOrdersCount": 0,
+      "abandonedOrdersCount": 0,
+      "discountCoupons": [
+        { "code": "SHARED10", "expired": false, "discountPercentage": 10, "category": null }
+      ]
+    },
+    {
+      "id": "fx_gb_to_ie",
+      "name": "Fixture GB ships to IE",
+      "email": "gb.to.ie@fixtures.test",
+      "deliveryCountry": "GB",
+      "orderCurrency": "GBP",
+      "completedOrdersCount": 0,
+      "abandonedOrdersCount": 0,
+      "discountCoupons": []
+    },
+    {
+      "id": "fx_counters",
+      "name": "Fixture Counters",
+      "email": "counters@fixtures.test",
+      "deliveryCountry": "GB",
+      "orderCurrency": "GBP",
+      "completedOrdersCount": 3,
+      "abandonedOrdersCount": 1,
+      "discountCoupons": []
+    },
+    {
+      "id": "fx_coupons",
+      "name": "Fixture Coupons",
+      "email": "coupons@fixtures.test",
+      "deliveryCountry": "GB",
+      "orderCurrency": "GBP",
+      "completedOrdersCount": 0,
+      "abandonedOrdersCount": 0,
+      "discountCoupons": [
+        { "code": "PLAIN10", "expired": false, "discountPercentage": 10, "category": null },
+        { "code": "FURN15", "expired": false, "discountPercentage": 15, "category": "furniture" },
+        { "code": "ELEC20", "expired": false, "discountPercentage": 20, "category": "electronics" },
+        { "code": "OLD30", "expired": true, "discountPercentage": 30, "category": null },
+        {
+          "code": "MIN50",
+          "expired": false,
+          "discountPercentage": 10,
+          "category": null,
+          "minSubtotalMinor": 5000
+        },
+        {
+          "code": "CAP50",
+          "expired": false,
+          "discountPercentage": 50,
+          "category": null,
+          "maxDiscountMinor": 1000
+        },
+        {
+          "code": "MULTI2",
+          "expired": false,
+          "discountPercentage": 5,
+          "category": null,
+          "maxUses": 2
+        },
+        {
+          "code": "FUTURE",
+          "expired": false,
+          "discountPercentage": 10,
+          "category": null,
+          "validFrom": "2099-01-01T00:00:00.000Z"
+        },
+        { "code": "FREE100", "expired": false, "discountPercentage": 100, "category": null },
+        { "code": "BAD150", "expired": false, "discountPercentage": 150, "category": null },
+        { "code": "SHARED10", "expired": false, "discountPercentage": 10, "category": null }
+      ]
+    }
+  ],
+  "products": [
+    {
+      "id": "fx_chair",
+      "name": "Fixture Chair",
+      "shortDescription": "Furniture, both prices, in stock.",
+      "inStock": 50,
+      "allowSellingWhenOutOfStock": false,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 10000, "eurMinor": 11500 }
+    },
+    {
+      "id": "fx_laptop",
+      "name": "Fixture Laptop",
+      "shortDescription": "Electronics, both prices.",
+      "inStock": 20,
+      "allowSellingWhenOutOfStock": false,
+      "category": "electronics",
+      "priceList": { "gbpMinor": 4999, "eurMinor": 5799 }
+    },
+    {
+      "id": "fx_mug",
+      "name": "Fixture Mug",
+      "shortDescription": "No category.",
+      "inStock": 100,
+      "allowSellingWhenOutOfStock": false,
+      "category": null,
+      "priceList": { "gbpMinor": 1050, "eurMinor": 1250 }
+    },
+    {
+      "id": "fx_gbp_only",
+      "name": "Fixture GBP only",
+      "shortDescription": "No EUR price.",
+      "inStock": 10,
+      "allowSellingWhenOutOfStock": false,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 2500 }
+    },
+    {
+      "id": "fx_eur_only",
+      "name": "Fixture EUR only",
+      "shortDescription": "No GBP price.",
+      "inStock": 10,
+      "allowSellingWhenOutOfStock": false,
+      "category": "furniture",
+      "priceList": { "eurMinor": 2900 }
+    },
+    {
+      "id": "fx_out_of_stock",
+      "name": "Fixture Out of stock",
+      "shortDescription": "Out of stock, selling not allowed.",
+      "inStock": 0,
+      "allowSellingWhenOutOfStock": false,
+      "category": "electronics",
+      "priceList": { "gbpMinor": 3000, "eurMinor": 3500 }
+    },
+    {
+      "id": "fx_backorder",
+      "name": "Fixture Backorder",
+      "shortDescription": "Out of stock, backorder allowed.",
+      "inStock": 0,
+      "allowSellingWhenOutOfStock": true,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 7000, "eurMinor": 8000 }
+    },
+    {
+      "id": "fx_last_one",
+      "name": "Fixture Last one",
+      "shortDescription": "Exactly one unit in stock.",
+      "inStock": 1,
+      "allowSellingWhenOutOfStock": false,
+      "category": "furniture",
+      "priceList": { "gbpMinor": 20000, "eurMinor": 23000 }
+    },
+    {
+      "id": "fx_zero_rated",
+      "name": "Fixture Zero-rated book",
+      "shortDescription": "Mapped to the zero tax category (test only).",
+      "inStock": 100,
+      "allowSellingWhenOutOfStock": false,
+      "category": null,
+      "priceList": { "gbpMinor": 1299, "eurMinor": 1499 },
+      "taxCategory": "zero"
+    }
+  ],
+  "vatRates": [
+    {
+      "country": "GB",
+      "taxCategory": "zero",
+      "rateBps": 0,
+      "validFrom": "2000-01-01T00:00:00.000Z",
+      "validTo": null
+    },
+    {
+      "country": "IE",
+      "taxCategory": "zero",
+      "rateBps": 0,
+      "validFrom": "2000-01-01T00:00:00.000Z",
+      "validTo": null
+    }
+  ]
+}

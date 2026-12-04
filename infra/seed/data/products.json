@@ -1,0 +1,110 @@
+[
+  {
+    "id": "prd_001",
+    "name": "Oak Dining Table",
+    "shortDescription": "Solid oak table that seats six.",
+    "inStock": 8,
+    "allowSellingWhenOutOfStock": false,
+    "category": "furniture",
+    "priceList": { "gbpMinor": 54900, "eurMinor": 63900 }
+  },
+  {
+    "id": "prd_002",
+    "name": "Linen Armchair",
+    "shortDescription": "Deep-seated armchair in natural linen.",
+    "inStock": 15,
+    "allowSellingWhenOutOfStock": true,
+    "category": "furniture",
+    "priceList": { "gbpMinor": 32900, "eurMinor": 37900 }
+  },
+  {
+    "id": "prd_003",
+    "name": "Walnut Bookshelf",
+    "shortDescription": "Five-shelf bookcase in walnut veneer.",
+    "inStock": 3,
+    "allowSellingWhenOutOfStock": false,
+    "category": "furniture",
+    "priceList": { "gbpMinor": 18999 }
+  },
+  {
+    "id": "prd_004",
+    "name": "Standing Desk Frame",
+    "shortDescription": "Electric height-adjustable desk frame.",
+    "inStock": 0,
+    "allowSellingWhenOutOfStock": false,
+    "category": "furniture",
+    "priceList": { "gbpMinor": 27500, "eurMinor": 31500 }
+  },
+  {
+    "id": "prd_005",
+    "name": "Wireless Headphones",
+    "shortDescription": "Over-ear noise-cancelling headphones.",
+    "inStock": 42,
+    "allowSellingWhenOutOfStock": false,
+    "category": "electronics",
+    "priceList": { "gbpMinor": 19999, "eurMinor": 22999 }
+  },
+  {
+    "id": "prd_006",
+    "name": "4K Monitor 27\"",
+    "shortDescription": "27-inch IPS monitor with USB-C.",
+    "inStock": 12,
+    "allowSellingWhenOutOfStock": false,
+    "category": "electronics",
+    "priceList": { "gbpMinor": 34999, "eurMinor": 39999 }
+  },
+  {
+    "id": "prd_007",
+    "name": "Mechanical Keyboard",
+    "shortDescription": "Tenkeyless keyboard with brown switches.",
+    "inStock": 5,
+    "allowSellingWhenOutOfStock": true,
+    "category": "electronics",
+    "priceList": { "gbpMinor": 8999, "eurMinor": 10499 }
+  },
+  {
+    "id": "prd_008",
+    "name": "Smart Speaker",
+    "shortDescription": "Compact speaker with voice assistant.",
+    "inStock": 30,
+    "allowSellingWhenOutOfStock": false,
+    "category": "electronics",
+    "priceList": { "eurMinor": 5999 }
+  },
+  {
+    "id": "prd_009",
+    "name": "Ceramic Table Lamp",
+    "shortDescription": "Hand-glazed lamp with linen shade.",
+    "inStock": 20,
+    "allowSellingWhenOutOfStock": false,
+    "category": null,
+    "priceList": { "gbpMinor": 4950, "eurMinor": 5750 }
+  },
+  {
+    "id": "prd_010",
+    "name": "Wool Throw Blanket",
+    "shortDescription": "Merino wool throw, 130 x 180 cm.",
+    "inStock": 60,
+    "allowSellingWhenOutOfStock": false,
+    "category": null,
+    "priceList": { "gbpMinor": 6500, "eurMinor": 7500 }
+  },
+  {
+    "id": "prd_011",
+    "name": "Bedside Table",
+    "shortDescription": "Two-drawer bedside table in white oak.",
+    "inStock": 1,
+    "allowSellingWhenOutOfStock": false,
+    "category": "furniture",
+    "priceList": { "gbpMinor": 12900, "eurMinor": 14900 }
+  },
+  {
+    "id": "prd_012",
+    "name": "USB-C Charging Hub",
+    "shortDescription": "Six-port 100 W charging hub.",
+    "inStock": 75,
+    "allowSellingWhenOutOfStock": false,
+    "category": "electronics",
+    "priceList": { "gbpMinor": 3999, "eurMinor": 4599 }
+  }
+]
