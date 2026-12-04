@@ -5,6 +5,32 @@ and what was corrected. Each agent adds entries as it goes. Newest entries first
 
 ---
 
+## DevOps architect — D4 and D5: test environment and CI
+
+**Representative prompt.** "Write `docker-compose.test.yml` per tab 5 and Node scripts behind
+`pnpm test:integration` / `pnpm test:e2e` that start the profile or use already-running services,
+wait for health, run and tear down. Then a GitHub Actions workflow on pushes to `dev`."
+
+**What the AI did.**
+
+- Resolved a tension in the plan (tab 5: tests share the dev Postgres; tab 6: test Postgres on
+  tmpfs with its own ports) by supporting both: the Compose test profile has its own tmpfs
+  Postgres and Redis pair, while `TEST_INFRA=external` runs against the dev containers or native
+  services. Recorded in `docs/handoff.md`.
+- Made `docker-compose.test.yml` include the base file, so it validates on its own and shares the
+  simulator containers instead of duplicating them.
+- Tested compose mode without Docker by putting a logging fake `docker` on `PATH`, which showed
+  the script starts the right services and removes only the ones it started.
+- Checked the latest major versions of the GitHub Actions used and validated the workflow with a
+  schema validator.
+
+**Corrections made during the step.**
+
+- The first integration Vitest config merged its `include`/`exclude` into the unit config with
+  `mergeConfig`, which concatenates arrays, so `*.int.test.ts` files were still excluded. Caught
+  by a throwaway integration test; `vitest.shared.ts` now exports complete unit and integration
+  configs.
+
 ## DevOps architect — D1 to D3: monorepo, infrastructure, app containers
 
 **Setup.** One AI agent (Claude) acted as the DevOps architect, working from the implementation

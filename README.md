@@ -91,6 +91,18 @@ pnpm stack:up     # docker compose --profile app up -d --build --wait
 This builds the images (one multi-stage Dockerfile for the Node apps, one for the web app), runs
 migrations and seed in the one-shot `migrate` service, then starts api, worker and web.
 
+### Testing
+
+- `pnpm test` runs unit tests only and needs no infrastructure.
+- `pnpm test:integration` starts the Compose test profile (`docker-compose.test.yml`: Postgres
+  on tmpfs at 5433, Redis at 6381/6382, plus the shared simulators), waits until healthy, runs the
+  integration, provider and worker tests, and removes the containers it started. With services
+  already running, use `TEST_INFRA=external` (PowerShell: `$env:TEST_INFRA="external"`).
+- `pnpm test:e2e` builds and starts the full stack and runs the Playwright scenario.
+
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, build and integration tests on
+every push to `dev`; the end-to-end job runs once the repository variable `RUN_E2E` is `true`.
+
 ### Running without Docker (Linux only)
 
 On a Linux machine with native PostgreSQL 16 and `redis-server` 7 installed (for example a cloud
