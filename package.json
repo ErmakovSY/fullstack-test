@@ -21,6 +21,9 @@
     "test:e2e": "node -e \"console.log('test:e2e: orchestration arrives in step D4')\"",
     "db:migrate": "pnpm --filter @fena/api run db:migrate",
     "db:seed": "pnpm --filter @fena/api run db:seed",
+    "infra:up": "docker compose up -d --wait postgres redis-cache redis-queue",
+    "infra:down": "docker compose down",
+    "infra:native": "node scripts/native-infra.mjs",
     "clean": "pnpm -r --if-present run clean"
   },
   "devDependencies": {
