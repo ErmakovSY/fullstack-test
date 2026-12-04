@@ -179,7 +179,11 @@ export async function startWorker(
   // Repeatable jobs through BullMQ job schedulers: one run per interval, whatever the number of
   // worker instances.
   const schedule = async () => {
-    await queue.queue.upsertJobScheduler(SCHEDULED.sweep, { every: config.SWEEPER_INTERVAL_MS }, { name: SCHEDULED.sweep });
+    await queue.queue.upsertJobScheduler(
+      SCHEDULED.sweep,
+      { every: config.SWEEPER_INTERVAL_MS },
+      { name: SCHEDULED.sweep },
+    );
     await queue.queue.upsertJobScheduler(
       SCHEDULED.reconcile,
       { every: config.RECONCILER_INTERVAL_MS },
@@ -221,14 +225,12 @@ export async function startWorker(
       const running = ordersWorker.isRunning() && notificationsWorker.isRunning();
       const ok =
         req.url === '/health' ? running : running && database_ === 'up' && queueUp === 'up';
-      res
-        .writeHead(ok ? 200 : 503, { 'content-type': 'application/json' })
-        .end(
-          JSON.stringify({
-            status: ok ? 'ok' : 'not_ready',
-            checks: { database: database_, redisQueue: queueUp, workers: running ? 'up' : 'down' },
-          }),
-        );
+      res.writeHead(ok ? 200 : 503, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          status: ok ? 'ok' : 'not_ready',
+          checks: { database: database_, redisQueue: queueUp, workers: running ? 'up' : 'down' },
+        }),
+      );
     })();
   });
   await new Promise<void>((resolve) =>

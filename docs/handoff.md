@@ -26,6 +26,101 @@ Newest entries first. A change in another agent's area is requested here; the ow
    devDependencies (the root config must resolve them). Tidied: presets are spread before
    `files`/`ignores`, so the `apps/web` scoping always wins.
 
+## Gate D — backend complete (Backend, 2026-12-04)
+
+Workers, expiry (delayed job + sweeper), confirmation email, refunds and reconciliation work;
+the integration, provider and worker tests of tab 5 pass (`TEST_INFRA=external pnpm
+test:integration`: 63 api + 26 worker tests, plus the simulators' and adapters' tests).
+
+### Run everything on the host (native services, no Docker)
+
+```bash
+pnpm install && cp .env.example .env     # once
+pnpm infra:native up                     # Postgres + both Redis (or: pnpm infra:up with Docker)
+pnpm db:migrate && pnpm db:seed
+pnpm dev:sims                            # payment-sim :4001, email-sim :4002 (inbox: http://localhost:4002/inbox)
+pnpm dev                                 # api :3000, worker :3001 (/health, /ready), web :5173
+# or one at a time: pnpm --filter @fena/api dev / pnpm --filter @fena/worker dev
+```
+
+Verified on the host: create → pay on the hosted checkout → webhook → `confirmed/paid` →
+confirmation email in the inbox → `POST /refund` → `refund_pending` → provider refund →
+`refunded`, stock restocked and the coupon released.
+
+### Worker (`apps/worker`, same codebase as the API through `@fena/api/lib`)
+
+| Piece            | How                                                                                                                                                                                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `expire-order`   | delayed job per order (jobId = order id), queued by the API after commit                                                                                                                                                                                                                                                  |
+| Sweeper          | BullMQ job scheduler every `SWEEPER_INTERVAL_MS`; `FOR UPDATE SKIP LOCKED` batches of 100                                                                                                                                                                                                                                 |
+| `cancel-intent`  | cancels the open checkout after expiry; retried while the provider is down; a success that raced it becomes a late payment (automatic refund)                                                                                                                                                                             |
+| Outbox relay     | polls every `OUTBOX_POLL_MS` with `SKIP LOCKED`; adds `send-confirmation-email` (jobId `order-confirmation-<orderId>`) and marks the events published in one transaction                                                                                                                                                  |
+| Email            | notification row per order; provider `Idempotency-Key` = notification id; up to `EMAIL_MAX_ATTEMPTS` (5) with backoff from `RETRY_BASE_MS`, honouring `Retry-After`; hard bounces and other 4xx are not retried; the last failure leaves `notifications.status = 'failed'` with `last_error`. The order is never touched. |
+| `process-refund` | provider refund with key `refund-<refundId>`; transient errors retry, a permanent failure (or the last attempt) marks the refund failed                                                                                                                                                                                   |
+| Reconciler       | job scheduler every `RECONCILER_INTERVAL_MS` (60 s): attempts open/processing for longer than `RECONCILER_MIN_AGE_MS` (30 s) and refunds still pending                                                                                                                                                                    |
+
+Optional worker settings (defaults in brackets): `RECONCILER_INTERVAL_MS` (60000),
+`RECONCILER_MIN_AGE_MS` (30000), `OUTBOX_POLL_MS` (1000), `EMAIL_MAX_ATTEMPTS` (5),
+`RETRY_BASE_MS` (2000), `WORKER_CONCURRENCY` (5), `EMAIL_PROVIDER_TIMEOUT_MS` (5000). The
+compose `worker` service needs no change. SIGTERM: stop taking jobs, finish running ones, close.
+
+### Refunds (for F5)
+
+- `POST /api/v1/orders/:id/refund` with `X-Customer-Email` and `Idempotency-Key`, empty body →
+  202 `{ refund, order }`: refund `pending`, order `confirmed` / `refund_pending`,
+  `availableActions: []`. Poll the order while `refund_pending`.
+- Success: order `refunded` / `refunded`, `refund.status = 'succeeded'`, stock restocked, coupon
+  released, `completedOrdersCount` −1 (never below 0).
+- Permanent failure: order back to `confirmed` / `paid` with `availableActions: ['refund']` and
+  `refund: { status: 'failed', failureReason }` (`REFUND_FAILURE_REASONS`, e.g.
+  `refund_declined_by_bank`); asking again creates a new refund (use a new key).
+- A repeated request (same or another key) while one is active returns the same refund. 409
+  `REFUND_NOT_ALLOWED` for orders that are not paid (pending, expired, zero-total).
+- payment-sim: `POST /_sim/faults {"failNextRefunds": 1}` with the dev key makes the next refund
+  fail permanently, for the UI's failure state.
+
+### Other B6/B7 changes
+
+- **Rate limiting** in redis-cache: `RATE_LIMIT_MAX` requests per `RATE_LIMIT_WINDOW_MS` per
+  client IP over `/api/v1/*` (webhooks and health checks excluded) → 429 `RATE_LIMITED` with
+  `Retry-After` and `details.retryAfterSeconds`; `0` disables it; Redis down = not limited. The
+  default (100/min) leaves room for the web app's 3 s polling.
+- **Graceful shutdown**: the api closes the server (in-flight requests finish), then the queue,
+  cache and pool; the worker as above.
+- **Health**: api `GET /health` (liveness), `GET /ready` (database + queue Redis; cache reported);
+  worker `GET /health` (workers running), `GET /ready` (+ database + queue Redis).
+- The confirmation email contains the order number, every line (quantity, unit net price,
+  discount, VAT rate, line total), subtotal, discount with the coupon code, VAT, total paid,
+  currency, delivery country and a link to `/orders/:id`.
+
+### Tab 5 coverage
+
+- Integration (`apps/api/test/orders.int.test.ts`, `apps/worker/test/refunds.int.test.ts`): unknown
+  email incl. letter case, single-use coupon reuse and release after expiry and after refund, **last
+  item**, **last coupon use**, backorder, pay twice, stock lifecycle, counters incl. never below 0,
+  refund only when paid, refund twice, permanent refund failure then success, double submit,
+  PRICE_CHANGED, no deadlock with opposite product order, foreign email, expiry on read, runtime
+  VAT change, cache hit and Redis-down fallback, rate limiting.
+- Provider and webhook (`payments.int.test.ts`, `refunds.int.test.ts`, `expiry.int.test.ts`):
+  duplicate, out of order, invalid signature, lost webhook reconciled, **late payment
+  auto-refunded with no restock or counter change**, **pay vs expire race**, expiry on time while
+  the provider is down, resumed checkout, second payment refunded, unacknowledged webhook applied
+  on redelivery, intent creation timeout, refund fails then retried.
+- Worker (`expiry`, `email`, `outbox` tests): expiry with the 2 s timeout, **sweeper recovers a
+  lost delayed job**, **503 twice then sent**, 429 with Retry-After, **hard bounce not retried,
+  order stays paid**, **crash after send sends one email**, duplicate job sends once, **outbox
+  published after a relay crash and restart, exactly one email**.
+
+### Not done / known gaps
+
+- End-to-end Playwright test: frontend (F5).
+- No endpoint to retry a `failed` notification (it stays visible in the database for manual
+  follow-up, as specified); email-sim's optional `delivered`/`bounced` webhooks are not built.
+- The "webhook processing fails" test injects the failure with a database trigger; the "crash
+  after send" and "relay crash" tests use test-only hooks in the worker.
+- Rate limiting is per client IP behind no proxy (`trustProxy` is off); behind a load balancer it
+  should be enabled and keyed on the forwarded address.
+
 ## Gate C — order and payment flow live (Backend, 2026-12-04)
 
 Customer lookup, catalogue, preview, order creation, list, detail and payment start run against
@@ -247,7 +342,7 @@ code; the provisional F1 types and codes are gone (`INVALID_ORDER_STATE` include
 1. `vitest.shared.ts`: the resolve conditions include `import`, which Vite also applies to
    `require()` inside CommonJS packages, so `pg` got the ESM build of `pg-pool` ("Class extends
    value [object Module]"). Please use `['@fena/source', 'module', 'node', 'development|production']`.
-   Until then the backend packages use a local copy (`apps/*/vitest.node.ts`).
+   Done by DevOps in D5a; the local copies (`apps/*/vitest.node.ts`) were removed in B6.
 2. For end-to-end runs on the compose stack, set `SEED_FIXTURES=1` on the `migrate` service if the
    Playwright scenario needs the fixture customers (it runs with `NODE_ENV=production`).
 3. pnpm reports `msgpackr-extract` (optional native speed-up of BullMQ) as an ignored build

@@ -1,3 +1,3 @@
-import { integrationConfig } from './vitest.node.ts';
+import { integrationConfig } from '../../vitest.shared.ts';
 
 export default integrationConfig;

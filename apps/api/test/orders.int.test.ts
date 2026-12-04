@@ -756,10 +756,9 @@ describe('rate limiting', () => {
       const blocked = await c.get<ApiError>(url);
       expect(blocked.status).toBe(429);
       expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
-      expect(blocked.body).toMatchObject({
-        code: 'RATE_LIMITED',
-        details: { retryAfterSeconds: expect.any(Number) },
-      });
+      const body = blocked.body as Extract<ApiError, { code: 'RATE_LIMITED' }>;
+      expect(body.code).toBe('RATE_LIMITED');
+      expect(body.details.retryAfterSeconds).toBe(Number(blocked.headers['retry-after']));
       expect((await c.get('/health')).status).toBe(200);
     } finally {
       await limited.close();

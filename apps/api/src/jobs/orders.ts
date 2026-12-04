@@ -69,6 +69,13 @@ export async function runCancelIntent(deps: OrderJobDeps, attemptId: string): Pr
   } catch (error) {
     if (error instanceof ProviderError && error.kind === 'permanent' && error.status === 409) {
       intent = await deps.payments.getIntent(attempt.provider_intent_id);
+    } else if (error instanceof ProviderError && error.kind === 'permanent') {
+      // Retrying cannot help (e.g. the provider no longer knows the intent): record and stop.
+      deps.log?.warn(
+        { attemptId, status: error.status, err: error.message },
+        'checkout cancellation refused',
+      );
+      return;
     } else {
       throw error; // transient: the job retries with backoff
     }
