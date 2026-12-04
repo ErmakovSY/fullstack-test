@@ -5,6 +5,46 @@ Newest entries first. A change in another agent's area is requested here; the ow
 
 ---
 
+## D4 — test environment (DevOps, 2026-12-04)
+
+- `docker-compose.test.yml` includes `docker-compose.yml` (same project `fena`) and adds, under
+  profile `test` on network `fena-test`: `postgres-test` (tmpfs, fsync off, same init script,
+  port 5433), `redis-cache-test` (6381) and `redis-queue-test` (6382, tmpfs) with the same
+  Redis configs. payment-sim and email-sim are the shared development containers.
+- `pnpm test:integration` (`scripts/test-integration.mjs`) runs every package's
+  `test:integration` script one package at a time (they share the template database).
+  - `TEST_INFRA=compose` (default): starts the test services and simulators, waits for health,
+    runs, then removes only the containers it started. `KEEP_TEST_INFRA=1` keeps them.
+  - `TEST_INFRA=external`: waits for already-running services and runs. Used in this workspace
+    with the native services (no Docker), or on Windows against `docker compose up` (the dev
+    Postgres also has `fena_test` and `fena_test_template`).
+  - Arguments after `--` go to every package's test command.
+- Environment the test process receives (the backend's test setup should read these):
+
+  | Variable                                     | compose mode                     | external mode default                                               |
+  | -------------------------------------------- | -------------------------------- | ------------------------------------------------------------------- |
+  | `TEST_DATABASE_URL` (= `DATABASE_URL`)       | `...@localhost:5433/fena_test`   | `...@localhost:5432/fena_test`                                      |
+  | `TEST_TEMPLATE_DATABASE_URL`                 | `...:5433/fena_test_template`    | `...:5432/fena_test_template`                                       |
+  | `TEST_REDIS_CACHE_URL` (= `REDIS_CACHE_URL`) | `redis://localhost:6381/1`       | `redis://localhost:6379/1`                                          |
+  | `TEST_REDIS_QUEUE_URL` (= `REDIS_QUEUE_URL`) | `redis://localhost:6382/1`       | `redis://localhost:6380/1`                                          |
+  | `PAYMENT_PROVIDER_URL`, `EMAIL_PROVIDER_URL` | `http://localhost:4001`, `:4002` | same                                                                |
+  | `TEST_WEBHOOK_HOST`                          | `host.docker.internal`           | `localhost`                                                         |
+  | `NODE_ENV`                                   | `test`                           | `test`                                                              |
+  | `ORDER_EXPIRY_MS`, `SWEEPER_INTERVAL_MS`     | `2000`, `1000`                   | same (`TEST_ORDER_EXPIRY_MS` / `TEST_SWEEPER_INTERVAL_MS` override) |
+
+  `TEST_WEBHOOK_HOST` is the host name simulators use to reach the test API process: register
+  simulator accounts with `http://${TEST_WEBHOOK_HOST}:<test server port>/webhooks/payments`.
+  In external mode the script only warns when a simulator is unreachable.
+
+- `pnpm test:e2e` (`scripts/test-e2e.mjs`): skips with a message until `e2e/package.json`
+  exists. Frontend: give the e2e package a `test:e2e` script; it receives `E2E_BASE_URL`,
+  `E2E_API_URL`, `E2E_PAYMENT_SIM_URL`, `E2E_EMAIL_SIM_URL`. Compose mode starts the full stack
+  (`--profile app`, development database and volumes) and removes the containers it started;
+  `TEST_INFRA=external` uses a running stack.
+- Vitest configs: `vitest.shared.ts` exports `unitConfig` and `integrationConfig`; each package's
+  `vitest.config.ts` / `vitest.integration.config.ts` re-exports one of them. Do not re-set
+  `include`/`exclude` through `mergeConfig` (it concatenates arrays).
+
 ## Gate A — infrastructure ready (DevOps, 2026-12-04)
 
 `pnpm install` and `pnpm build` work on an empty workspace; lint, typecheck and test scripts

@@ -1,0 +1,88 @@
+# Test profile. Includes docker-compose.yml (same project "fena"), so it is used alone:
+#
+#   docker compose -f docker-compose.test.yml --profile test \
+#     up -d --wait postgres-test redis-cache-test redis-queue-test payment-sim email-sim
+#
+# `pnpm test:integration` (scripts/test-integration.mjs) does this, runs the tests and
+# removes only the containers it started.
+#
+# - Own network (fena-test) and own host ports, so tests never touch development data.
+# - postgres-test keeps its data on tmpfs (fast, discarded on stop) and runs the same init
+#   script, so fena_test and fena_test_template exist; durability is switched off.
+# - redis-cache-test / redis-queue-test use the same config files as development.
+# - payment-sim and email-sim come from docker-compose.yml and are shared with development
+#   (tab 3): each test worker registers its own simulator account, so tests stay isolated.
+#   Tests reach them on their host ports; they reach the test API process on the host
+#   through host.docker.internal.
+
+name: fena
+
+include:
+  - docker-compose.yml
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 2s
+  timeout: 3s
+  retries: 30
+  start_period: 5s
+
+services:
+  postgres-test:
+    profiles: ['test']
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: postgres
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      - '${TEST_POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [test]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U fena -d fena_test_template']
+      <<: *healthcheck-defaults
+
+  redis-cache-test:
+    profiles: ['test']
+    image: redis:7-alpine
+    command: ['redis-server', '/usr/local/etc/redis/redis.conf']
+    ports:
+      - '${TEST_REDIS_CACHE_PORT:-6381}:6379'
+    volumes:
+      - ./infra/redis/redis-cache.conf:/usr/local/etc/redis/redis.conf:ro
+    networks: [test]
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      <<: *healthcheck-defaults
+
+  redis-queue-test:
+    profiles: ['test']
+    image: redis:7-alpine
+    command: ['redis-server', '/usr/local/etc/redis/redis.conf']
+    ports:
+      - '${TEST_REDIS_QUEUE_PORT:-6382}:6379'
+    volumes:
+      - ./infra/redis/redis-queue.conf:/usr/local/etc/redis/redis.conf:ro
+    tmpfs:
+      - /data
+    networks: [test]
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      <<: *healthcheck-defaults
+
+networks:
+  test:
+    name: fena-test
