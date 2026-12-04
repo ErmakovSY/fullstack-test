@@ -1,0 +1,32 @@
+{
+  "name": "@fena/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Orders API",
+  "main": "dist/index.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "tsx watch --conditions=@fena/source --env-file-if-exists=../../.env src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "db:migrate": "tsx --conditions=@fena/source --env-file-if-exists=../../.env src/migrate.ts",
+    "db:seed": "tsx --conditions=@fena/source --env-file-if-exists=../../.env src/seed.ts"
+  },
+  "dependencies": {
+    "@fena/domain": "workspace:*",
+    "@fena/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2",
+    "tsx": "^4.23.15"
+  }
+}

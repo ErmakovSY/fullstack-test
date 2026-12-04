@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# Build scripts allowed to run on install (pnpm 10 blocks them by default).
+# Add native modules here when they are introduced (for example better-sqlite3 for payment-sim).
+onlyBuiltDependencies:
+  - esbuild
