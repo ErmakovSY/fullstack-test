@@ -12,6 +12,7 @@ try {
 }
 
 const runtime = createRuntime(config);
+await runtime.deps.cache?.ready();
 const app = buildApp(runtime.deps, {
   logger: {
     level: config.LOG_LEVEL,

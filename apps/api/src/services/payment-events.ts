@@ -126,22 +126,40 @@ export async function applyIntentStatus(
   }
 }
 
-/** refund.succeeded / refund.failed (permanent). Customer refunds change the order. */
+/** refund.succeeded / refund.failed (permanent), located by the provider's refund id. */
 export async function applyRefundStatus(tx: Transaction, refund: RefundSnapshot): Promise<void> {
+  if (refund.status === 'pending') return;
+  const found = await tx.execute<{ id: string }>(
+    sql`SELECT id FROM refunds WHERE provider_refund_id = ${refund.id}`,
+  );
+  const row = found.rows[0];
+  if (!row) return;
+  await applyRefundResult(tx, row.id, refund.status, refund.failureReason);
+}
+
+/**
+ * Settles a pending refund. A customer refund that succeeds completes the order (refunded,
+ * restock, coupon released, completed −1); one that fails permanently puts the order back to
+ * paid so the customer can ask again. Automatic refunds never touch the order. Idempotent.
+ */
+export async function applyRefundResult(
+  tx: Transaction,
+  refundId: string,
+  status: 'succeeded' | 'failed',
+  failureReason: string | null,
+): Promise<boolean> {
   const found = await tx.execute<{
     id: string;
     order_id: string;
     kind: RefundKind;
     status: string;
-  }>(
-    sql`SELECT id, order_id, kind, status FROM refunds WHERE provider_refund_id = ${refund.id} FOR UPDATE`,
-  );
+  }>(sql`SELECT id, order_id, kind, status FROM refunds WHERE id = ${refundId} FOR UPDATE`);
   const row = found.rows[0];
-  if (!row || row.status !== 'pending' || refund.status === 'pending') return;
+  if (!row || row.status !== 'pending') return false;
 
   await tx.execute(sql`
-    UPDATE refunds SET status = ${refund.status}, processed_at = now(),
-      failure_reason = ${refund.status === 'failed' ? (refund.failureReason ?? 'provider_error') : null}
+    UPDATE refunds SET status = ${status}, processed_at = now(),
+      failure_reason = ${status === 'failed' ? (failureReason ?? 'provider_error') : null}
     WHERE id = ${row.id}`);
 
   const order = (
@@ -153,9 +171,9 @@ export async function applyRefundStatus(tx: Transaction, refund: RefundSnapshot)
       sql`SELECT customer_id, coupon_id, payment_status FROM orders WHERE id = ${row.order_id} FOR UPDATE`,
     )
   ).rows[0];
-  if (!order) return;
+  if (!order) return true;
   const event =
-    refund.status === 'succeeded'
+    status === 'succeeded'
       ? decideRefundSucceeded(row.kind, order.payment_status)
       : decideRefundFailed(row.kind, order.payment_status);
   if (event) {
@@ -165,4 +183,5 @@ export async function applyRefundStatus(tx: Transaction, refund: RefundSnapshot)
       event,
     );
   }
+  return true;
 }

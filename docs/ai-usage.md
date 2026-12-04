@@ -63,6 +63,38 @@ important behaviours."
 - One expected total in a test was miscalculated by hand (the coupon only applied to the
   electronics line); the code was right and the test was corrected.
 
+## Backend builder — B6 and B7: worker, refunds, hardening
+
+**Representative prompt.** "B6 and B7: the worker with the outbox relay, expiry job and sweeper,
+checkout cancellation, email worker with retries honouring Retry-After, the reconciler, the refund
+endpoint and worker; then the remaining tab 5 tests, rate limiting in Redis, graceful shutdown and
+health. Hand over gate D."
+
+**What the AI did.**
+
+- Kept one codebase for two processes: job code lives in the API package behind a library entry
+  (`@fena/api/lib`), and the worker only wires queues, schedules, health and shutdown.
+- Wrote the crash scenarios as real crashes at the dangerous moment (after the provider accepted
+  the email, after the relay queued the job) through test-only hooks, then asserted on the
+  simulator's inbox that exactly one email went out.
+- Smoke-tested the built worker (`node dist/index.js`) and the whole host stack (pay, email,
+  refund) before handing over.
+
+**Corrections made during the step.**
+
+- The relay passed a JavaScript array to `ANY(...)`; Drizzle expands arrays into a parameter
+  list, so marking events published failed. The test exposed it, and also showed the job id
+  absorbing the duplicate publish, as designed. Replaced by an explicit `IN (...)` list.
+- The rate limiter let requests through right after start-up: the cache client fails fast while
+  still connecting (offline queue off), and the limiter fails open. Added `Cache.ready()`, awaited
+  at start-up.
+- The smoke run showed `cancel-intent` retrying a permanent 404 eight times; permanent provider
+  errors now end the job with a warning.
+- Two hand-computed email totals in a test were wrong;
+  corrected from the domain calculation.
+- A test file started a second stack sharing the first one's database and queues, so the first
+  stack's relay would have published the events the test drives by hand; moved to its own file.
+
 ## Backend builder — B2 to B5: database, simulators, orders and payments
 
 **Representative prompt.** "Continue with B2 to B5: Drizzle schema and migrations with the partial

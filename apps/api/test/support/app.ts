@@ -34,6 +34,8 @@ export interface TestAppOptions {
   paymentTimeoutMs?: number;
   /** 'down': a cache pointing at a closed port (Redis-down fallback). */
   cache?: 'real' | 'down';
+  /** Requests per window; 0 disables (default for tests). */
+  rateLimitMax?: number;
 }
 
 export async function startTestApp(options: TestAppOptions = {}): Promise<TestApp> {
@@ -57,6 +59,8 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
     PAYMENT_PROVIDER_TIMEOUT_MS: String(options.paymentTimeoutMs ?? 5_000),
     PAYMENT_WEBHOOK_SECRET: account.webhookSecret,
     PAYMENT_RETURN_URL: 'http://localhost:5173/orders/{orderId}',
+    RATE_LIMIT_MAX: String(options.rateLimitMax ?? 0),
+    RATE_LIMIT_WINDOW_MS: '60000',
   });
   const queue = new BullJobQueue(config.REDIS_QUEUE_URL, config.QUEUE_PREFIX);
   const cache =
@@ -64,6 +68,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
       ? new Cache('redis://127.0.0.1:1/0', config.CACHE_KEY_PREFIX)
       : new Cache(config.REDIS_CACHE_URL, config.CACHE_KEY_PREFIX);
   const runtime = createRuntime(config, { queue, cache });
+  await cache.ready();
   const app = buildApp(runtime.deps);
   await app.listen({ port: 0, host: '0.0.0.0' });
   const port = (app.server.address() as AddressInfo).port;

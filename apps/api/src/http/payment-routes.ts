@@ -3,6 +3,7 @@ import { endpoints } from '@fena/shared';
 import { type FastifyInstance } from 'fastify';
 import { type OrdersDeps } from '../services/orders.js';
 import { startPayment } from '../services/payments.js';
+import { requestRefund } from '../services/refunds.js';
 import { handlePaymentWebhook } from '../services/webhooks.js';
 import { type AppDeps } from './app.js';
 import { route } from './route.js';
@@ -27,6 +28,19 @@ export function registerPaymentRoutes(
     );
     return { status: result.status, body: result.body };
   });
+
+  route(app, 'requestRefund', async ({ headers, params }) => ({
+    status: 202,
+    body: await requestRefund(
+      orders,
+      {
+        email: headers['x-customer-email'],
+        orderId: params.orderId,
+        idempotencyKey: headers['idempotency-key'],
+      },
+      now(),
+    ),
+  }));
 
   // Registered by hand: the signature is checked on the raw body before anything is parsed.
   app.post(endpoints.paymentWebhook.path, async (request, reply) => {

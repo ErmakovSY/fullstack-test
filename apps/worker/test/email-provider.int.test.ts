@@ -1,7 +1,7 @@
 // Contract tests: the EmailProvider adapter against the running email-sim.
 import { randomBytes } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { EmailProviderError, HttpEmailProvider } from '../src/providers/email-provider.js';
+import { EmailProviderError, HttpEmailProvider } from '@fena/api/lib';
 
 const baseUrl = (process.env.EMAIL_PROVIDER_URL ?? 'http://localhost:4002').replace(/\/$/, '');
 const apiKey = `em_test_it_${randomBytes(8).toString('hex')}`;

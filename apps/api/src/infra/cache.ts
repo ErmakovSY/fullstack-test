@@ -68,6 +68,37 @@ export class Cache {
     }
   }
 
+  /**
+   * Waits until the client is connected (at most `timeoutMs`). Commands fail fast while
+   * disconnected, so the app awaits this at start-up; it never throws (Redis may be down).
+   */
+  async ready(timeoutMs = 2_000): Promise<boolean> {
+    if (this.client.status === 'ready') return true;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.client.off('ready', onReady);
+        resolve(false);
+      }, timeoutMs);
+      const onReady = () => {
+        clearTimeout(timer);
+        resolve(true);
+      };
+      this.client.once('ready', onReady);
+    });
+  }
+
+  /** Increments a counter that expires with its window; null when Redis is unavailable. */
+  async incrementWindow(key: string, windowMs: number): Promise<number | null> {
+    try {
+      const result = await this.client.multi().incr(key).pexpire(key, windowMs, 'NX').exec();
+      const count = result?.[0]?.[1];
+      return typeof count === 'number' ? count : null;
+    } catch (error) {
+      this.warn('incrementWindow', key, error);
+      return null;
+    }
+  }
+
   async ping(): Promise<boolean> {
     try {
       return (await this.client.ping()) === 'PONG';
