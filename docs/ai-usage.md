@@ -5,6 +5,36 @@ and what was corrected. Each agent adds entries as it goes. Newest entries first
 
 ---
 
+## Backend builder — B1: contracts and domain logic
+
+**Representative prompt.** "Step B1 per tab 6: Zod schemas and types for every endpoint in tab 4
+section 12, status enums, error and reason codes, OpenAPI from the schemas; `calculateOrder`,
+`evaluateCoupon`, integer VAT, the state machine and the side-effects table of tab 2 section 5,
+with full unit tests. No I/O in the domain package."
+
+**What the AI did.**
+
+- Read the specification tabs and the provided data structures first (string ids, nullable
+  categories, optional prices), then wrote the contract as data: an endpoint registry that drives
+  the OpenAPI document and the frontend's mocks, instead of a hand-written spec that could drift.
+- Probed the installed Zod 4 API (`toJSONSchema`, registries, `$defs` output) with a throwaway
+  script before relying on it, so the OpenAPI generator needs no extra dependency.
+- Wrote the side-effects table as data and a test that restates the specification's table row by
+  row, plus a test that every status change in it is a legal state-machine transition.
+- Added property-style tests with a seeded PRNG (1 000 random baskets, 500 random allocations)
+  on top of the hand-picked rounding cases.
+
+**Corrections made during the step.**
+
+- The first error envelope was `{ error: { code, … } }`. After merging `dev`, the frontend's F1
+  client turned out to read a top-level `code`; the envelope was changed to a flat
+  `{ code, message, requestId, details? }` before publishing gate B, with a test pinning it.
+- Rounding the coupon discount per line was considered and rejected with a worked example
+  (3 × 105 at 10% gives 33 rounded per line but 32 for the order), so the discount is rounded once
+  and allocated by largest remainder; a unit test keeps that example.
+- `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and type-aware ESLint caught an
+  unsafe `any` from Zod's generic object shape and a redundant cast; both fixed without casts.
+
 ## Frontend builder — F1: app shell and API client
 
 **Representative prompt.** "Replace the `apps/web` placeholder with Vite, React, TypeScript,

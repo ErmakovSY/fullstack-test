@@ -1,0 +1,2725 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Fena Orders API",
+    "version": "1.0.0",
+    "description": "Generated from the Zod schemas in @fena/shared. Money is integer minor units. The customer email travels in the body or the X-Customer-Email header, never in a URL. Every error body is { code, message, requestId, details? }."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000"
+    }
+  ],
+  "paths": {
+    "/api/v1/products": {
+      "get": {
+        "operationId": "listProducts",
+        "summary": "Catalogue with net price, VAT-inclusive estimate and availability for a currency and delivery country. Public and cacheable.",
+        "tags": ["catalog"],
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Currency"
+            }
+          },
+          {
+            "name": "deliveryCountry",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Country"
+            },
+            "description": "Delivery country. Orders are supported in GB and IE."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/products/{productId}": {
+      "get": {
+        "operationId": "getProduct",
+        "summary": "One product, same shape as a list item.",
+        "tags": ["catalog"],
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProductId"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Currency"
+            }
+          },
+          {
+            "name": "deliveryCountry",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Country"
+            },
+            "description": "Delivery country. Orders are supported in GB and IE."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: PRODUCT_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/lookup": {
+      "post": {
+        "operationId": "lookupCustomer",
+        "summary": "Checks an email (exact match) and returns the profile, currency, default country and coupons.",
+        "tags": ["customers"],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerLookupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: CUSTOMER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerLookupRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/preview": {
+      "post": {
+        "operationId": "previewOrder",
+        "summary": "Prices a basket without writing anything. A rejected coupon is reported in `coupon`, not as an error.",
+        "tags": ["orders"],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: CUSTOMER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error: PRODUCT_NOT_PURCHASABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderPreviewRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders": {
+      "post": {
+        "operationId": "createOrder",
+        "summary": "Creates the order, reserves stock and the coupon use. 201 on creation, 200 when the same Idempotency-Key and body are repeated.",
+        "tags": ["orders"],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            },
+            "description": "Client-generated key (a UUID is recommended), 8 to 128 characters from A-Z a-z 0-9 . _ : -. Reusing it with a different body is a 409."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: CUSTOMER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: IDEMPOTENCY_KEY_REUSED, PRICE_CHANGED, OUT_OF_STOCK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error: COUPON_REJECTED, PRODUCT_NOT_PURCHASABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderRequest"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listOrders",
+        "summary": "The customer's orders, newest first, cursor-paginated.",
+        "tags": ["orders"],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "X-Customer-Email",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Email"
+            },
+            "description": "Customer email, matched exactly (letter case matters)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: CUSTOMER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{orderId}": {
+      "get": {
+        "operationId": "getOrder",
+        "summary": "Order detail with lines, statuses, last payment attempt, refund and available actions. An overdue order is expired before it is returned. 404 for another customer's order.",
+        "tags": ["orders"],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrderId"
+            }
+          },
+          {
+            "name": "X-Customer-Email",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Email"
+            },
+            "description": "Customer email, matched exactly (letter case matters)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: ORDER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{orderId}/payments": {
+      "post": {
+        "operationId": "startPayment",
+        "summary": "Starts the hosted checkout, or returns the open one (resumed = true). 201 when a new attempt is created, 200 otherwise.",
+        "tags": ["payments"],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrderId"
+            }
+          },
+          {
+            "name": "X-Customer-Email",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Email"
+            },
+            "description": "Customer email, matched exactly (letter case matters)."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            },
+            "description": "Client-generated key (a UUID is recommended), 8 to 128 characters from A-Z a-z 0-9 . _ : -. Reusing it with a different body is a 409."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartPaymentResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartPaymentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: ORDER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: IDEMPOTENCY_KEY_REUSED, ORDER_NOT_PAYABLE, ORDER_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error: PAYMENT_PROVIDER_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartPaymentRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{orderId}/refund": {
+      "post": {
+        "operationId": "requestRefund",
+        "summary": "Requests a full refund of a paid order. 202 with the pending refund; a repeated request returns the same refund.",
+        "tags": ["payments"],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrderId"
+            }
+          },
+          {
+            "name": "X-Customer-Email",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Email"
+            },
+            "description": "Customer email, matched exactly (letter case matters)."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            },
+            "description": "Client-generated key (a UUID is recommended), 8 to 128 characters from A-Z a-z 0-9 . _ : -. Reusing it with a different body is a 409."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: ORDER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: IDEMPOTENCY_KEY_REUSED, REFUND_NOT_ALLOWED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/internal/vat-rates": {
+      "put": {
+        "operationId": "updateVatRates",
+        "summary": "Upserts VAT rate rows and clears the VAT cache, so the change is live without a restart.",
+        "tags": ["internal"],
+        "parameters": [
+          {
+            "name": "X-Internal-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateVatRatesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error: UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVatRatesRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/payments": {
+      "post": {
+        "operationId": "paymentWebhook",
+        "summary": "Payment provider events. Signature-verified; 200 only after the event is applied and committed.",
+        "tags": ["operations"],
+        "parameters": [
+          {
+            "name": "Fena-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error: INVALID_SIGNATURE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentWebhookEvent"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Liveness: the process is up.",
+        "tags": ["operations"],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "ready",
+        "summary": "Readiness: database and both Redis instances reachable (503 otherwise).",
+        "tags": ["operations"],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CouponReasonCode": {
+        "type": "string",
+        "enum": [
+          "COUPON_NOT_FOUND",
+          "INVALID_COUPON",
+          "EXPIRED",
+          "NOT_STARTED",
+          "USAGE_LIMIT_REACHED",
+          "CATEGORY_MISMATCH",
+          "MIN_SUBTOTAL_NOT_MET"
+        ],
+        "description": "COUPON_NOT_FOUND: not this customer’s code. INVALID_COUPON: bad coupon data (discount outside 1–100%). EXPIRED: expired flag set or validUntil passed. NOT_STARTED: before validFrom. USAGE_LIMIT_REACHED: maxUses taken by reserved or redeemed orders. CATEGORY_MISMATCH: no line in the coupon category. MIN_SUBTOTAL_NOT_MET: eligible net subtotal below minSubtotalMinor."
+      },
+      "ProductUnavailableReason": {
+        "type": "string",
+        "enum": ["NO_PRICE_IN_CURRENCY", "OUT_OF_STOCK"]
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "VALIDATION_ERROR",
+          "UNAUTHORIZED",
+          "INVALID_SIGNATURE",
+          "CUSTOMER_NOT_FOUND",
+          "ORDER_NOT_FOUND",
+          "PRODUCT_NOT_FOUND",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "PRICE_CHANGED",
+          "OUT_OF_STOCK",
+          "ORDER_NOT_PAYABLE",
+          "ORDER_EXPIRED",
+          "REFUND_NOT_ALLOWED",
+          "COUPON_REJECTED",
+          "PRODUCT_NOT_PURCHASABLE",
+          "RATE_LIMITED",
+          "INTERNAL_ERROR",
+          "PAYMENT_PROVIDER_ERROR",
+          "SERVICE_UNAVAILABLE"
+        ]
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": ["open", "confirmed", "cancelled", "refunded"],
+        "description": "open = awaiting payment, confirmed = paid (also while a refund is pending), cancelled = expired, refunded."
+      },
+      "PaymentStatus": {
+        "type": "string",
+        "enum": ["pending", "paid", "refund_pending", "refunded", "expired"]
+      },
+      "PaymentAttemptStatus": {
+        "type": "string",
+        "enum": ["open", "processing", "succeeded", "failed", "canceled"]
+      },
+      "RefundStatus": {
+        "type": "string",
+        "enum": ["pending", "succeeded", "failed"]
+      },
+      "RefundKind": {
+        "type": "string",
+        "enum": ["customer", "automatic"]
+      },
+      "NotificationStatus": {
+        "type": "string",
+        "enum": ["pending", "sent", "failed"]
+      },
+      "TaxCategory": {
+        "type": "string",
+        "enum": ["standard", "reduced", "zero"]
+      },
+      "VatRateSource": {
+        "type": "string",
+        "enum": ["database", "last_known"],
+        "description": "database = current rate; last_known = fallback used while the rate source failed."
+      },
+      "OrderAction": {
+        "type": "string",
+        "enum": ["pay", "refund"],
+        "description": "pay: start or resume the hosted checkout (open/pending and not past expiresAt). refund: request a full refund (confirmed/paid)."
+      },
+      "StockLevel": {
+        "type": "string",
+        "enum": ["in_stock", "low", "out_of_stock", "backorder"],
+        "description": "Approximate availability: in_stock, low (5 or fewer available), out_of_stock (cannot be ordered), backorder (none available but selling out of stock is allowed)."
+      },
+      "TestCardShortcut": {
+        "type": "string",
+        "enum": ["success", "declined"]
+      },
+      "Currency": {
+        "type": "string",
+        "enum": ["GBP", "EUR"]
+      },
+      "Country": {
+        "type": "string",
+        "enum": ["GB", "IE"],
+        "description": "Delivery country. Orders are supported in GB and IE."
+      },
+      "ProductCategory": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": ["furniture", "electronics"]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Category of a product or coupon. A null-category coupon discounts every line; a null-category product matches only null-category coupons."
+      },
+      "MinorUnits": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000,
+        "description": "Amount in integer minor units (pence or cents) of the order currency."
+      },
+      "RateBps": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10000,
+        "description": "VAT rate in basis points (2000 = 20%)."
+      },
+      "Quantity": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 99,
+        "description": "Units of one product, 1 to 99 per line."
+      },
+      "Email": {
+        "type": "string",
+        "maxLength": 254,
+        "format": "email",
+        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+        "description": "Customer email, matched exactly (letter case matters)."
+      },
+      "IdempotencyKey": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._:-]{8,128}$",
+        "description": "Client-generated key (a UUID is recommended), 8 to 128 characters from A-Z a-z 0-9 . _ : -. Reusing it with a different body is a 409."
+      },
+      "ProductId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "CustomerId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "OrderId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "PaymentAttemptId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "RefundId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "CouponCode": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "DateTime": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      },
+      "OrderLineRequest": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quantity"
+          }
+        },
+        "required": ["productId", "quantity"]
+      },
+      "OrderPreviewRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/Email"
+          },
+          "lines": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineRequest"
+            }
+          },
+          "couponCode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CouponCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliveryCountry": {
+            "$ref": "#/components/schemas/Country"
+          }
+        },
+        "required": ["email", "lines"]
+      },
+      "CreateOrderRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/Email"
+          },
+          "lines": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineRequest"
+            }
+          },
+          "couponCode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CouponCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliveryCountry": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "expectedTotal": {
+            "$ref": "#/components/schemas/MinorUnits"
+          }
+        },
+        "required": ["email", "lines", "expectedTotal"]
+      },
+      "OrderLine": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "unitNetMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "lineNetMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "discountMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "discountedNetMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "taxCategory": {
+            "$ref": "#/components/schemas/TaxCategory"
+          },
+          "vatRateBps": {
+            "$ref": "#/components/schemas/RateBps"
+          },
+          "vatMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "lineTotalMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          }
+        },
+        "required": [
+          "productId",
+          "name",
+          "category",
+          "quantity",
+          "unitNetMinor",
+          "lineNetMinor",
+          "discountMinor",
+          "discountedNetMinor",
+          "taxCategory",
+          "vatRateBps",
+          "vatMinor",
+          "lineTotalMinor"
+        ]
+      },
+      "OrderTotals": {
+        "type": "object",
+        "properties": {
+          "subtotalNetMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "discountTotalMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "vatTotalMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "totalMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          }
+        },
+        "required": ["subtotalNetMinor", "discountTotalMinor", "vatTotalMinor", "totalMinor"]
+      },
+      "CouponApplication": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/CouponCode"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["applied", "rejected"]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CouponReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discountMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          }
+        },
+        "required": ["code", "status", "reason", "discountMinor"]
+      },
+      "CouponOption": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/CouponCode"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CouponReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discountMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          }
+        },
+        "required": ["code", "eligible", "reason", "discountMinor"]
+      },
+      "PreviewLine": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "unitNetMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "lineNetMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "discountMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "discountedNetMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "taxCategory": {
+            "$ref": "#/components/schemas/TaxCategory"
+          },
+          "vatRateBps": {
+            "$ref": "#/components/schemas/RateBps"
+          },
+          "vatMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "lineTotalMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "insufficientStock": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "productId",
+          "name",
+          "category",
+          "quantity",
+          "unitNetMinor",
+          "lineNetMinor",
+          "discountMinor",
+          "discountedNetMinor",
+          "taxCategory",
+          "vatRateBps",
+          "vatMinor",
+          "lineTotalMinor",
+          "insufficientStock"
+        ]
+      },
+      "OrderPreviewResponse": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "deliveryCountry": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewLine"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/OrderTotals"
+          },
+          "coupon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CouponApplication"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "couponOptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouponOption"
+            }
+          },
+          "expectedTotal": {
+            "$ref": "#/components/schemas/MinorUnits"
+          }
+        },
+        "required": [
+          "currency",
+          "deliveryCountry",
+          "lines",
+          "totals",
+          "coupon",
+          "couponOptions",
+          "expectedTotal"
+        ]
+      },
+      "PaymentAttempt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PaymentAttemptId"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentAttemptStatus"
+          },
+          "amountMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "failureReason": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": ["id", "status", "amountMinor", "failureReason", "createdAt", "updatedAt"]
+      },
+      "Refund": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/RefundId"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RefundStatus"
+          },
+          "amountMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "failureReason": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "processedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["id", "status", "amountMinor", "failureReason", "createdAt", "processedAt"]
+      },
+      "AppliedCoupon": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/CouponCode"
+          },
+          "discountPercentage": {
+            "type": "number"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          }
+        },
+        "required": ["code", "discountPercentage", "category"]
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/OrderId"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "deliveryCountry": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "orderStatus": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "paymentStatus": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "coupon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppliedCoupon"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLine"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/OrderTotals"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "paidAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastPaymentAttempt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentAttempt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refund": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refund"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "availableActions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderAction"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "currency",
+          "deliveryCountry",
+          "orderStatus",
+          "paymentStatus",
+          "coupon",
+          "lines",
+          "totals",
+          "createdAt",
+          "expiresAt",
+          "paidAt",
+          "lastPaymentAttempt",
+          "refund",
+          "availableActions"
+        ]
+      },
+      "OrderSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/OrderId"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "orderStatus": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "paymentStatus": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "totalMinor": {
+            "$ref": "#/components/schemas/MinorUnits"
+          },
+          "itemCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "currency",
+          "orderStatus",
+          "paymentStatus",
+          "totalMinor",
+          "itemCount",
+          "createdAt",
+          "expiresAt"
+        ]
+      },
+      "OrderListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderSummary"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["items", "nextCursor"]
+      },
+      "LineRejectionReason": {
+        "type": "string",
+        "enum": ["UNKNOWN_PRODUCT", "NO_PRICE_IN_CURRENCY"]
+      },
+      "ApiError": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "UNAUTHORIZED",
+                  "INVALID_SIGNATURE",
+                  "CUSTOMER_NOT_FOUND",
+                  "ORDER_NOT_FOUND",
+                  "PRODUCT_NOT_FOUND",
+                  "NOT_FOUND",
+                  "IDEMPOTENCY_KEY_REUSED",
+                  "INTERNAL_ERROR",
+                  "PAYMENT_PROVIDER_ERROR",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              }
+            },
+            "required": ["code", "message", "requestId"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "VALIDATION_ERROR"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "array",
+                          "items": {
+                            "type": ["string", "number"]
+                          }
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["path", "message"]
+                    }
+                  }
+                },
+                "required": ["issues"]
+              }
+            },
+            "required": ["code", "message", "requestId", "details"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "PRICE_CHANGED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "preview": {
+                    "$ref": "#/components/schemas/OrderPreviewResponse"
+                  }
+                },
+                "required": ["preview"]
+              }
+            },
+            "required": ["code", "message", "requestId", "details"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "OUT_OF_STOCK"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "productIds": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ProductId"
+                    }
+                  }
+                },
+                "required": ["productIds"]
+              }
+            },
+            "required": ["code", "message", "requestId", "details"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "COUPON_REJECTED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "couponCode": {
+                    "$ref": "#/components/schemas/CouponCode"
+                  },
+                  "reason": {
+                    "$ref": "#/components/schemas/CouponReasonCode"
+                  }
+                },
+                "required": ["couponCode", "reason"]
+              }
+            },
+            "required": ["code", "message", "requestId", "details"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "PRODUCT_NOT_PURCHASABLE"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "products": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productId": {
+                          "$ref": "#/components/schemas/ProductId"
+                        },
+                        "reason": {
+                          "$ref": "#/components/schemas/LineRejectionReason"
+                        }
+                      },
+                      "required": ["productId", "reason"]
+                    }
+                  }
+                },
+                "required": ["products"]
+              }
+            },
+            "required": ["code", "message", "requestId", "details"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "ORDER_NOT_PAYABLE"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "orderStatus": {
+                    "$ref": "#/components/schemas/OrderStatus"
+                  },
+                  "paymentStatus": {
+                    "$ref": "#/components/schemas/PaymentStatus"
+                  }
+                },
+                "required": ["orderStatus", "paymentStatus"]
+              }
+            },
+            "required": ["code", "message", "requestId", "details"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "ORDER_EXPIRED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "orderStatus": {
+                    "$ref": "#/components/schemas/OrderStatus"
+                  },
+                  "paymentStatus": {
+                    "$ref": "#/components/schemas/PaymentStatus"
+                  }
+                },
+                "required": ["orderStatus", "paymentStatus"]
+              }
+            },
+            "required": ["code", "message", "requestId", "details"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "REFUND_NOT_ALLOWED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "orderStatus": {
+                    "$ref": "#/components/schemas/OrderStatus"
+                  },
+                  "paymentStatus": {
+                    "$ref": "#/components/schemas/PaymentStatus"
+                  }
+                },
+                "required": ["orderStatus", "paymentStatus"]
+              }
+            },
+            "required": ["code", "message", "requestId", "details"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "RATE_LIMITED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "retryAfterSeconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["retryAfterSeconds"]
+              }
+            },
+            "required": ["code", "message", "requestId", "details"]
+          }
+        ],
+        "description": "Body of every non-2xx response, discriminated on code; see ErrorCode for HTTP statuses. `details` is present exactly for the codes that carry it."
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shortDescription": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "taxCategory": {
+            "$ref": "#/components/schemas/TaxCategory"
+          },
+          "unitNetMinor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MinorUnits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vatRateBps": {
+            "$ref": "#/components/schemas/RateBps"
+          },
+          "unitGrossEstimateMinor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MinorUnits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stockLevel": {
+            "$ref": "#/components/schemas/StockLevel"
+          },
+          "purchasable": {
+            "type": "boolean"
+          },
+          "unavailableReason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductUnavailableReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shortDescription",
+          "category",
+          "taxCategory",
+          "unitNetMinor",
+          "vatRateBps",
+          "unitGrossEstimateMinor",
+          "stockLevel",
+          "purchasable",
+          "unavailableReason"
+        ]
+      },
+      "ProductListResponse": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "deliveryCountry": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          }
+        },
+        "required": ["currency", "deliveryCountry", "items"]
+      },
+      "CustomerLookupRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/Email"
+          }
+        },
+        "required": ["email"]
+      },
+      "Customer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/CustomerId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "$ref": "#/components/schemas/Email"
+          },
+          "deliveryCountry": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "orderCurrency": {
+            "$ref": "#/components/schemas/Currency"
+          }
+        },
+        "required": ["id", "name", "email", "deliveryCountry", "orderCurrency"]
+      },
+      "Coupon": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/CouponCode"
+          },
+          "discountPercentage": {
+            "type": "number"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "expired": {
+            "type": "boolean"
+          },
+          "validFrom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "validUntil": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minSubtotalMinor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MinorUnits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxDiscountMinor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MinorUnits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxUses": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "usesRemaining": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "unavailableReason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CouponReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "discountPercentage",
+          "category",
+          "expired",
+          "validFrom",
+          "validUntil",
+          "minSubtotalMinor",
+          "maxDiscountMinor",
+          "maxUses",
+          "usesRemaining",
+          "unavailableReason"
+        ]
+      },
+      "CustomerLookupResponse": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "coupons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Coupon"
+            }
+          }
+        },
+        "required": ["customer", "coupons"]
+      },
+      "VatRate": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "taxCategory": {
+            "$ref": "#/components/schemas/TaxCategory"
+          },
+          "rateBps": {
+            "$ref": "#/components/schemas/RateBps"
+          },
+          "validFrom": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "validTo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["country", "taxCategory", "rateBps", "validFrom", "validTo"]
+      },
+      "UpdateVatRatesRequest": {
+        "type": "object",
+        "properties": {
+          "rates": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VatRate"
+            }
+          }
+        },
+        "required": ["rates"]
+      },
+      "UpdateVatRatesResponse": {
+        "type": "object",
+        "properties": {
+          "upserted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VatRate"
+            }
+          }
+        },
+        "required": ["upserted", "rates"]
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          }
+        },
+        "required": ["status"]
+      },
+      "Readiness": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ready", "not_ready"]
+          },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "database": {
+                "type": "string",
+                "enum": ["up", "down"]
+              },
+              "redisCache": {
+                "type": "string",
+                "enum": ["up", "down"]
+              },
+              "redisQueue": {
+                "type": "string",
+                "enum": ["up", "down"]
+              }
+            },
+            "required": ["database", "redisCache", "redisQueue"]
+          }
+        },
+        "required": ["status", "checks"]
+      },
+      "StartPaymentRequest": {
+        "type": "object",
+        "properties": {
+          "testCard": {
+            "$ref": "#/components/schemas/TestCardShortcut"
+          }
+        }
+      },
+      "StartPaymentResponse": {
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "$ref": "#/components/schemas/PaymentAttempt"
+          },
+          "checkoutUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "resumed": {
+            "type": "boolean"
+          }
+        },
+        "required": ["attempt", "checkoutUrl", "expiresAt", "resumed"]
+      },
+      "RefundRequest": {
+        "type": "object",
+        "properties": {}
+      },
+      "RefundResponse": {
+        "type": "object",
+        "properties": {
+          "refund": {
+            "$ref": "#/components/schemas/Refund"
+          },
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          }
+        },
+        "required": ["refund", "order"]
+      },
+      "PaymentWebhookEventType": {
+        "type": "string",
+        "enum": [
+          "payment_intent.succeeded",
+          "payment_intent.payment_failed",
+          "payment_intent.canceled",
+          "refund.succeeded",
+          "refund.failed"
+        ]
+      },
+      "PaymentWebhookEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "$ref": "#/components/schemas/PaymentWebhookEventType"
+          },
+          "created": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "payment_intent"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "requires_payment_method",
+                          "processing",
+                          "succeeded",
+                          "failed",
+                          "canceled"
+                        ]
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "currency": {
+                        "type": "string"
+                      },
+                      "metadata": {
+                        "type": "object",
+                        "properties": {
+                          "order_id": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": {}
+                      },
+                      "last_payment_error": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["code", "message"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["object", "id", "status", "amount", "currency", "metadata"],
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "refund"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "payment_intent": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": ["pending", "succeeded", "failed"]
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "failure_reason": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["object", "id", "payment_intent", "status", "amount"],
+                    "additionalProperties": {}
+                  }
+                ]
+              }
+            },
+            "required": ["object"]
+          }
+        },
+        "required": ["id", "type", "created", "data"],
+        "additionalProperties": {}
+      },
+      "WebhookAck": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": ["received"]
+      }
+    }
+  }
+}
