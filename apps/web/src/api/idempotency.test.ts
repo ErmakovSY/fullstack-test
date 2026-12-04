@@ -23,15 +23,26 @@ describe('newIdempotencyKey', () => {
 });
 
 describe('useIdempotencyKey', () => {
-  it('keeps one key per action across re-renders until reset', () => {
+  it('reuses the key for the same request across re-renders and retries', () => {
     const { result, rerender } = renderHook(() => useIdempotencyKey());
-    const first = result.current.get();
+    const body = { lines: [{ productId: 'p', quantity: 1 }], expectedTotal: 100 };
+    const first = result.current.keyFor(body);
     rerender();
-    expect(result.current.get()).toBe(first);
+    expect(result.current.keyFor({ ...body })).toBe(first);
+  });
 
-    result.current.reset();
-    const second = result.current.get();
+  it('uses a new key when the request changes (new expectedTotal after PRICE_CHANGED)', () => {
+    const { result } = renderHook(() => useIdempotencyKey());
+    const first = result.current.keyFor({ expectedTotal: 100 });
+    const second = result.current.keyFor({ expectedTotal: 120 });
     expect(second).not.toBe(first);
     expect(second).toMatch(UUID_V4);
+  });
+
+  it('starts a new action after reset', () => {
+    const { result } = renderHook(() => useIdempotencyKey());
+    const first = result.current.keyFor({ orderId: 'o-1' });
+    result.current.reset();
+    expect(result.current.keyFor({ orderId: 'o-1' })).not.toBe(first);
   });
 });

@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { msw } from 'msw/vite';
 import { defaultClientConditions, defineConfig } from 'vite';
 
 // The API client calls VITE_API_URL when it is set (the Docker image bakes it in at build time),
@@ -10,7 +11,8 @@ const apiProxyTarget = process.env.API_PROXY_TARGET ?? `http://localhost:${apiPo
 const webPort = Number(process.env.WEB_PORT ?? 5173);
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  // msw() serves the Mock Service Worker script in development (VITE_API_MOCKS=true, main.tsx).
+  plugins: [react(), tailwindcss(), msw()],
   // Read VITE_* variables from the repository root .env, shared with the other apps.
   envDir: '../..',
   resolve: {

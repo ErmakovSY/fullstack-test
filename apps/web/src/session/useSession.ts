@@ -14,3 +14,18 @@ export function useSession(): Session | null {
   const store = useSessionStore();
   return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 }
+
+export interface CustomerSession {
+  email: string;
+  customer: NonNullable<Session['customer']>;
+}
+
+/**
+ * The checked customer. Only for screens under <RequireCustomer>, which guarantees a lookup
+ * result is present.
+ */
+export function useCustomer(): CustomerSession {
+  const session = useSession();
+  if (!session?.customer) throw new Error('useCustomer must be used under <RequireCustomer>');
+  return { email: session.email, customer: session.customer };
+}
