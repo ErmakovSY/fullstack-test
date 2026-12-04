@@ -523,10 +523,14 @@ export class MockDb {
   private view(order: Omit<Order, 'availableActions'>): Order {
     return {
       ...order,
-      availableActions: availableActions(
-        { paymentStatus: order.paymentStatus, expiresAt: new Date(order.expiresAt) },
-        this.now(),
-      ),
+      // Like the API: a zero-total order was paid by its coupon and has nothing to refund.
+      availableActions:
+        order.totals.totalMinor === 0
+          ? []
+          : availableActions(
+              { paymentStatus: order.paymentStatus, expiresAt: new Date(order.expiresAt) },
+              this.now(),
+            ),
     };
   }
 
@@ -651,11 +655,13 @@ export class MockDb {
     if (order.paymentStatus === 'expired') {
       throw MockApiError.detailed('ORDER_EXPIRED', 'Order expired', stateDetails);
     }
-    if (order.paymentStatus !== 'pending') {
+    if (order.paymentStatus !== 'pending' || order.totals.totalMinor === 0) {
       throw MockApiError.detailed('ORDER_NOT_PAYABLE', 'Order is not payable', stateDetails);
     }
+    // There is no hosted page in the mocks: the "checkout" sends the browser straight back the
+    // way payment-sim does (?payment_intent=…&redirect_status=…), and the result follows later.
     const checkoutUrl = (attemptId: string) =>
-      `${this.options.checkoutOrigin}/orders/${order.id}?mockCheckout=${attemptId}${testCard ? `&card=${testCard}` : ''}`;
+      `${this.options.checkoutOrigin}/orders/${order.id}?payment_intent=mock_${attemptId}&redirect_status=processing${testCard ? `&card=${testCard}` : ''}`;
 
     const open = order.lastPaymentAttempt;
     if (open && (open.status === 'open' || open.status === 'processing')) {
@@ -676,10 +682,11 @@ export class MockDb {
       updatedAt: now,
     };
     order.lastPaymentAttempt = attempt;
-    if (testCard) {
+    {
+      // Without a test card the customer would pick one on the hosted page: simulate success.
       stored.pendingCard = {
         attemptId: attempt.id,
-        card: testCard,
+        card: testCard ?? 'success',
         dueAt: this.now().getTime() + this.options.outcomeDelayMs,
       };
     }
