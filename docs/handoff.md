@@ -5,6 +5,91 @@ Newest entries first. A change in another agent's area is requested here; the ow
 
 ---
 
+## Gate C — order and payment flow live (Backend, 2026-12-04)
+
+Customer lookup, catalogue, preview, order creation, list, detail and payment start run against
+the real database; payment-sim serves the hosted checkout and sends signed webhooks that the API
+applies. Frontend: switch F4 from the mocks to the API.
+
+### Run it on the host (native services, no Docker)
+
+```bash
+pnpm install
+cp .env.example .env              # once; the defaults work on the host
+pnpm infra:native up              # Postgres 5432, redis-cache 6379, redis-queue 6380 (Linux, no Docker)
+                                  # with Docker instead: pnpm infra:up (also starts the simulators)
+pnpm db:migrate && pnpm db:seed   # schema, provided data (stand-ins), VAT rates, fixtures
+pnpm dev:sims                     # payment-sim :4001, email-sim :4002 (skip if they run in Docker)
+pnpm --filter @fena/api dev       # API :3000  (pnpm dev starts api, worker and web together)
+```
+
+- Simulators on the host send webhooks to `http://localhost:${API_PORT}/webhooks/payments`
+  with `PAYMENT_WEBHOOK_SECRET`; in Docker they use `PAYMENT_WEBHOOK_URL`
+  (`host.docker.internal:3000`). Both reach an API running on the host.
+- `pnpm dev:sims` must run from a checkout of `dev` that includes B3: older placeholder simulator
+  processes answer `/health` with `"placeholder": true` and must be stopped first.
+- Integration tests without Docker: `TEST_INFRA=external pnpm test:integration` with the
+  simulators running (62 api tests, 6 worker contract tests).
+
+### Sample calls
+
+```bash
+A=http://localhost:3000/api/v1
+E=olivia.bennett@example.co.uk     # stand-in customer (GB, GBP); fixtures: gb.basic@fixtures.test, coupons@fixtures.test, ...
+
+curl -s "$A/products?currency=GBP&deliveryCountry=GB"
+curl -s -X POST $A/customers/lookup -H 'content-type: application/json' -d "{\"email\":\"$E\"}"
+curl -s -X POST $A/orders/preview -H 'content-type: application/json' \
+  -d "{\"email\":\"$E\",\"lines\":[{\"productId\":\"prd_001\",\"quantity\":1}],\"couponCode\":\"SOFA15\"}"
+# → expectedTotal: 55 998 for this basket (54 900 − 15% = 46 665 net + 9 333 VAT); send it back:
+curl -s -X POST $A/orders -H 'content-type: application/json' -H "Idempotency-Key: $(uuidgen)" \
+  -d "{\"email\":\"$E\",\"lines\":[{\"productId\":\"prd_001\",\"quantity\":1}],\"couponCode\":\"SOFA15\",\"expectedTotal\":55998}"
+curl -s $A/orders -H "X-Customer-Email: $E"
+curl -s $A/orders/<orderId> -H "X-Customer-Email: $E"
+curl -s -X POST $A/orders/<orderId>/payments -H 'content-type: application/json' \
+  -H "X-Customer-Email: $E" -H "Idempotency-Key: $(uuidgen)" -d '{"testCard":"success"}'
+```
+
+### Checkout flow (F4)
+
+1. `POST /orders/:id/payments` with a new `Idempotency-Key` per Pay click (a network retry of the
+   same click reuses it). 201 = new checkout, 200 = `resumed: true` (an open checkout already
+   exists; same URL, never a second charge). `testCard: 'success' | 'declined'` preselects the card.
+2. Redirect the browser to `checkoutUrl` (payment-sim's hosted page; test cards are listed there,
+   including 3-D Secure and a slow card).
+3. payment-sim redirects back to `PAYMENT_RETURN_URL` = `http://localhost:5173/orders/<orderId>
+?payment_intent=…&redirect_status=…`. The redirect is informational only; the order becomes
+   paid when the signed webhook is applied, so the page polls `GET /orders/:id` while `pending`.
+4. Declined: `lastPaymentAttempt.status = 'failed'`, `failureReason` from
+   `PAYMENT_FAILURE_REASONS`, `availableActions: ['pay']`; Pay again with a **new** key (reusing the
+   key of the declined attempt returns that failed attempt).
+5. Errors: `ORDER_EXPIRED` (409) after expiry, `ORDER_NOT_PAYABLE` (409) for paid, refunding or
+   zero-total orders, `PAYMENT_PROVIDER_ERROR` (502) when the provider is down (retry later; the
+   open attempt is resumed).
+
+### Behaviour decided in B5
+
+- The provider intent is created with key `attempt-<attemptId>`, so a timeout retry or a resume
+  from another tab never creates a second intent. Its `expires_at` is the order's.
+- Webhook: signature (300 s tolerance) checked on the raw body before parsing (401
+  `INVALID_SIGNATURE`); event id recorded and the event applied in one transaction; duplicates
+  answer 200 without effect; errors answer 500 so the provider retries.
+- A success on an expired order (late payment) or on a paid/refunding/refunded order (second
+  payment) keeps the order as it is, flags the attempt `needs_refund` and inserts an `automatic`
+  refund (`pending`) + a `process-refund` job. Pay vs expire is arbitrated by the conditional
+  update on `pending`; a test races them six times and checks stock and counters each time.
+- `reconcilePaymentAttempts()` (`apps/api/src/services/reconciler.ts`) recovers lost webhooks; the
+  worker will run it every minute in B6.
+
+### Not done yet (B6/B7)
+
+- Worker: consumers for `expire-order`, `cancel-intent`, `process-refund`, the sweeper, the outbox
+  relay and the confirmation email, and scheduling the reconciler. Until then, expiry happens on
+  read (detail, list, payment start) and late-payment refunds stay `pending`.
+- `POST /orders/:id/refund` (customer refunds) and the refund webhooks end to end (the handler
+  for `refund.succeeded`/`refund.failed` is in place).
+- Rate limiting; the "webhook failure" test injects the failure with a database trigger.
+
 ## B4 — Orders API (Backend, 2026-12-04)
 
 `apps/api` is the real Fastify API now (`pnpm --filter @fena/api dev`, port `API_PORT`). Every
