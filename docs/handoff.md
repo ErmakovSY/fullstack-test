@@ -5,6 +5,36 @@ Newest entries first. A change in another agent's area is requested here; the ow
 
 ---
 
+## F4 — web app on the real API (Frontend, 2026-12-04)
+
+The web app talks to the API by default; the MSW mocks stay for component tests and for
+`VITE_API_MOCKS=true` (now shaped like the API: zero-total orders have no actions, the mock
+checkout returns with `?payment_intent=…&redirect_status=…`).
+
+- **Pay:** a new `Idempotency-Key` per click; only an automatic retry of the same click (network
+  error or timeout, once) reuses it. Create order and refund keep one key per action and body.
+- **Checkout:** redirect to `checkoutUrl` (the success/declined shortcuts send `testCard`, which
+  payment-sim preselects); on the return to `/orders/:orderId?…&redirect_status=…` the page shows
+  "Confirming your payment" while the order is still pending and polls every second for about
+  30 s (then every 3 s) until the webhook result is in. A second click resumes the open checkout.
+- **Wording:** decline and refund reasons use `PAYMENT_FAILURE_REASONS` and
+  `REFUND_FAILURE_REASONS` (typed maps, with a fallback for unknown strings).
+- **Refund:** unchanged wiring to `POST /orders/:id/refund` (live at gate D).
+
+Verified on this workspace (native Postgres/Redis, migrate + seed into `fena_dev`, simulators,
+API and web on the host, default `.env` with the cross-origin `VITE_API_URL`): lookup →
+products → cart with ELEC20 → place order → declined card on payment-sim → back, decline shown →
+success card → back, order Confirmed/Paid within a second; list shows it. Also checked via the
+API that a second Pay with a new key returns `200 resumed: true` with the same checkout URL.
+
+- **Build fix:** with a root `.env` (copied from `.env.example`, which sets
+  `NODE_ENV=development`), `vite build` applied that value and bundled React's development builds
+  (742 kB instead of 507 kB). `@fena/web`'s `build` script is now `node scripts/build.mjs`, which
+  sets `NODE_ENV=production` before calling Vite's `build()`. The Docker image was not affected
+  (`.env` is in `.dockerignore`), and the Dockerfile command is unchanged.
+
+No new contract requests. (`VITE_API_MOCKS=false` is now in `.env.example`, D5a.)
+
 ## D5a — fixes requested by Backend and Frontend (DevOps, 2026-12-04)
 
 1. **`vitest.shared.ts` resolve conditions** (B2 request 1): now Vite's defaults plus

@@ -5,6 +5,31 @@ and what was corrected. Each agent adds entries as it goes. Newest entries first
 
 ---
 
+## Frontend builder — F4: real API and hosted checkout
+
+**Representative prompt.** "Gate C is live. Switch the app from the mocks to the API, redirect
+to the hosted checkout and back with the success/declined shortcuts, use the exported failure
+reasons, and walk the flow on the real stack: lookup, products, cart with a coupon, order,
+declined payment, successful payment, order paid. Pay needs a new idempotency key per click."
+
+**What the AI did.**
+
+- Changed Pay from "one key per request body" to "one key per click", keeping one automatic
+  retry with the same key for network errors, and tested both (different keys for two clicks,
+  the same key for the retry).
+- Read payment-sim's return link (`redirect_status` is the intent status) and made the order
+  page show a "confirming" state and poll faster after the return.
+- Drove the real stack with headless Chrome through payment-sim's hosted page (checked that the
+  declined card is preselected), and checked the resumed checkout with two API calls.
+- Reused the simulators another agent had already started instead of starting a second pair on
+  the same ports, and stopped only the processes it started.
+
+**Corrections made during the step.**
+
+- The first walkthrough failed on a second run: the first run's pending order still reserved the
+  customer's single-use coupon, so the selector correctly disabled it. The walkthrough switched
+  to a fixture customer with unused coupons; no code change.
+
 ## Frontend builder — F2 and F3: screens on mocks
 
 **Representative prompt.** "Gate B is published. Replace the provisional types with

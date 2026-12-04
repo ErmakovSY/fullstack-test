@@ -1,21 +1,26 @@
 import { type Order, type TestCardShortcut } from '@fena/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useApiClient } from '../api/apiClientContext';
-import { hasErrorCode, toUserMessage } from '../api/errors';
-import { useIdempotencyKey } from '../api/idempotency';
+import { CLIENT_ERROR_CODES, hasErrorCode, isApiError, toUserMessage } from '../api/errors';
+import { newIdempotencyKey, useIdempotencyKey } from '../api/idempotency';
 import { ordersApi } from '../api/ordersApi';
 import { queryKeys } from '../app/queryKeys';
 import { routePaths } from '../app/routePaths';
-import { ORDER_POLL_MS, shouldPoll } from '../app/timing';
+import { CHECKOUT_RETURN_POLL_MS, ORDER_POLL_MS, shouldPoll } from '../app/timing';
 import { OrderLines } from '../components/order/OrderLines';
 import { TotalsSummary } from '../components/order/TotalsSummary';
 import { Alert } from '../components/ui/Alert';
 import { StatusBadges } from '../components/ui/Badge';
 import { LoadingBlock } from '../components/ui/Spinner';
 import { buttonDanger, buttonPrimary, buttonSecondary, card } from '../components/ui/styles';
-import { ATTEMPT_STATUS_LABELS, COUNTRY_NAMES, paymentFailureMessage } from '../format/labels';
+import {
+  ATTEMPT_STATUS_LABELS,
+  COUNTRY_NAMES,
+  paymentFailureMessage,
+  refundFailureMessage,
+} from '../format/labels';
 import { formatDateTime, formatDuration, formatMoney } from '../format/money';
 import { browserLocation } from '../lib/browserLocation';
 import { useCountdown } from '../lib/useCountdown';
@@ -27,11 +32,20 @@ export function OrderDetailPage() {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const orderKey = queryKeys.order(email, orderId);
+  // payment-sim sends the browser back here with ?payment_intent=…&redirect_status=…. The
+  // redirect is informational: the order only changes when the signed webhook is applied, so
+  // poll faster for a while to pick the result up quickly.
+  const [searchParams] = useSearchParams();
+  const returnStatus = searchParams.get('redirect_status');
 
   const query = useQuery({
     queryKey: orderKey,
     queryFn: ({ signal }) => ordersApi.getOrder(client, orderId, signal),
-    refetchInterval: (q) => (shouldPoll(q.state.data) ? ORDER_POLL_MS : false),
+    refetchInterval: (q) => {
+      if (!shouldPoll(q.state.data)) return false;
+      // About 30 s of fast polling after the return, then the normal interval.
+      return returnStatus && q.state.dataUpdateCount < 30 ? CHECKOUT_RETURN_POLL_MS : ORDER_POLL_MS;
+    },
   });
 
   const refetchOrder = useCallback(() => {
@@ -101,7 +115,7 @@ export function OrderDetailPage() {
       {/* Phone: status, payment and actions, then items. Desktop: items left, payment right. */}
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:grid-rows-[auto_1fr] lg:items-start">
         <div className="lg:col-start-1 lg:row-start-1">
-          <OrderStatusPanel order={order} onExpired={refetchOrder} />
+          <OrderStatusPanel order={order} onExpired={refetchOrder} returnStatus={returnStatus} />
         </div>
         <aside
           className="space-y-6 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1"
@@ -126,7 +140,16 @@ export function OrderDetailPage() {
 }
 
 /** What is happening with the order: countdown, last payment attempt, refund. */
-function OrderStatusPanel({ order, onExpired }: { order: Order; onExpired: () => void }) {
+function OrderStatusPanel({
+  order,
+  onExpired,
+  returnStatus,
+}: {
+  order: Order;
+  onExpired: () => void;
+  /** redirect_status from the checkout return URL, if the customer just came back. */
+  returnStatus: string | null;
+}) {
   const pending = order.paymentStatus === 'pending';
   const remaining = useCountdown(pending ? order.expiresAt : null, onExpired);
   const attempt = order.lastPaymentAttempt;
@@ -153,7 +176,24 @@ function OrderStatusPanel({ order, onExpired }: { order: Order; onExpired: () =>
     );
   }
 
-  if (attempt && order.paymentStatus === 'pending') {
+  const awaitingWebhook =
+    pending &&
+    returnStatus !== null &&
+    returnStatus !== 'failed' &&
+    returnStatus !== 'canceled' &&
+    attempt !== null &&
+    attempt.status !== 'failed' &&
+    attempt.status !== 'canceled';
+  if (awaitingWebhook) {
+    items.push(
+      <Alert key="return" tone="info" title="Confirming your payment">
+        Thanks, you are back from the checkout. We are waiting for the payment provider to confirm
+        the result; this page updates automatically.
+      </Alert>,
+    );
+  }
+
+  if (attempt && order.paymentStatus === 'pending' && !awaitingWebhook) {
     if (attempt.status === 'failed') {
       items.push(
         <Alert key="attempt" tone="danger" title="Last payment attempt failed">
@@ -186,10 +226,7 @@ function OrderStatusPanel({ order, onExpired }: { order: Order; onExpired: () =>
     if (refund?.status === 'failed') {
       items.push(
         <Alert key="refund" tone="danger" title="Refund failed">
-          {refund.failureReason
-            ? `The refund was declined (${refund.failureReason.replace(/_/g, ' ')}). `
-            : ''}
-          You can request it again.
+          {refundFailureMessage(refund.failureReason)} You can request it again.
         </Alert>,
       );
     }
@@ -230,23 +267,20 @@ function OrderActions({ order, onStale }: { order: Order; onStale: () => void })
   const { email } = useCustomer();
   const client = useApiClient();
   const queryClient = useQueryClient();
-  const payKey = useIdempotencyKey();
   const refundKey = useIdempotencyKey();
   const [confirmRefund, setConfirmRefund] = useState(false);
 
+  // Pay: a NEW idempotency key per click (reusing a declined attempt's key would return that
+  // failed attempt). Only an automatic retry of the same click (network error or timeout)
+  // reuses it. Two clicks never charge twice: the API resumes the open checkout instead.
   const pay = useMutation({
-    mutationFn: (testCard: TestCardShortcut | undefined) => {
-      const body = testCard ? { testCard } : {};
-      return ordersApi.startPayment(
-        client,
-        order.id,
-        body,
-        payKey.keyFor({ orderId: order.id, body }),
-      );
-    },
+    mutationFn: ({ testCard, key }: { testCard: TestCardShortcut | undefined; key: string }) =>
+      ordersApi.startPayment(client, order.id, testCard ? { testCard } : {}, key),
+    retry: (failureCount, error) =>
+      failureCount < 1 &&
+      isApiError(error) &&
+      (error.code === CLIENT_ERROR_CODES.network || error.code === CLIENT_ERROR_CODES.timeout),
     onSuccess: (result) => {
-      // A later click (after a decline) must start a new attempt, not replay this one.
-      payKey.reset();
       browserLocation.assign(result.checkoutUrl);
     },
     onError: (error) => {
@@ -297,7 +331,7 @@ function OrderActions({ order, onStale }: { order: Order; onStale: () => void })
             type="button"
             className={`${buttonPrimary} w-full`}
             disabled={pay.isPending}
-            onClick={() => pay.mutate(undefined)}
+            onClick={() => pay.mutate({ testCard: undefined, key: newIdempotencyKey() })}
           >
             {pay.isPending ? 'Opening checkout…' : `Pay ${total}`}
           </button>
@@ -308,7 +342,7 @@ function OrderActions({ order, onStale }: { order: Order; onStale: () => void })
                 type="button"
                 className={buttonSecondary}
                 disabled={pay.isPending}
-                onClick={() => pay.mutate('success')}
+                onClick={() => pay.mutate({ testCard: 'success', key: newIdempotencyKey() })}
               >
                 Success card
               </button>
@@ -316,7 +350,7 @@ function OrderActions({ order, onStale }: { order: Order; onStale: () => void })
                 type="button"
                 className={buttonSecondary}
                 disabled={pay.isPending}
-                onClick={() => pay.mutate('declined')}
+                onClick={() => pay.mutate({ testCard: 'declined', key: newIdempotencyKey() })}
               >
                 Declined card
               </button>

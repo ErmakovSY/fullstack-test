@@ -2,9 +2,10 @@ import { type PaymentStatus } from '@fena/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { shouldPoll } from '../app/timing';
+import { createApiClient } from '../api/client';
 import { browserLocation } from '../lib/browserLocation';
 import { mockDb } from '../mocks/db';
-import { ALICE, aliceSession, renderApp } from '../test/renderApp';
+import { ALICE, aliceSession, renderApp, TEST_API_BASE_URL } from '../test/renderApp';
 
 const NOW = () => new Date().toISOString();
 
@@ -102,7 +103,9 @@ describe('OrderDetailPage: actions per state (tab 2, section 4.6)', () => {
     await user.click(screen.getByRole('button', { name: 'Declined card' }));
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
     expect(assign.mock.calls[0]?.[0]).toMatch(
-      new RegExp(`/orders/${order.id}\\?mockCheckout=.+&card=declined$`),
+      new RegExp(
+        `/orders/${order.id}\\?payment_intent=.+&redirect_status=processing&card=declined$`,
+      ),
     );
   });
 
@@ -157,5 +160,110 @@ describe('shouldPoll', () => {
       expect(shouldPoll({ paymentStatus })).toBe(false);
     }
     expect(shouldPoll(undefined)).toBe(false);
+  });
+});
+
+describe('OrderDetailPage: payment against the real API rules (F4)', () => {
+  /** A client whose fetch records every payment request's Idempotency-Key. */
+  function recordingClient(failFirst = false) {
+    const keys: string[] = [];
+    let calls = 0;
+    const client = createApiClient({
+      baseUrl: TEST_API_BASE_URL,
+      getCustomerEmail: () => ALICE,
+      fetch: (input, init) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (url.endsWith('/payments')) {
+          keys.push(new Headers(init?.headers).get('Idempotency-Key') ?? '');
+          calls += 1;
+          if (failFirst && calls === 1) return Promise.reject(new TypeError('Failed to fetch'));
+        }
+        return globalThis.fetch(input, init);
+      },
+    });
+    return { client, keys };
+  }
+
+  it('uses a new idempotency key for every Pay click', async () => {
+    vi.spyOn(browserLocation, 'assign').mockImplementation(() => undefined);
+    const order = seed('pending');
+    const { client, keys } = recordingClient();
+    const { user } = renderApp({
+      path: `/orders/${order.id}`,
+      session: aliceSession(),
+      apiClient: client,
+    });
+    await screen.findByRole('heading', { name: /^Order FO-/ });
+
+    await user.click(screen.getByRole('button', { name: 'Declined card' }));
+    await waitFor(() => expect(keys).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Success card' }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+
+  it('retries a click that failed on the network with the same key', async () => {
+    const assign = vi.spyOn(browserLocation, 'assign').mockImplementation(() => undefined);
+    const order = seed('pending');
+    const { client, keys } = recordingClient(true);
+    const { user } = renderApp({
+      path: `/orders/${order.id}`,
+      session: aliceSession(),
+      apiClient: client,
+    });
+    await screen.findByRole('heading', { name: /^Order FO-/ });
+
+    await user.click(screen.getByRole('button', { name: 'Pay £120.00' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1), { timeout: 3_000 });
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('after the checkout return, shows that the payment is being confirmed', async () => {
+    const order = seed('pending', {
+      lastPaymentAttempt: {
+        id: crypto.randomUUID(),
+        status: 'processing',
+        amountMinor: 12_000,
+        failureReason: null,
+        createdAt: NOW(),
+        updatedAt: NOW(),
+      },
+    });
+    renderApp({
+      path: `/orders/${order.id}?payment_intent=pi_1&redirect_status=processing`,
+      session: aliceSession(),
+    });
+    expect(await screen.findByText('Confirming your payment')).toBeInTheDocument();
+  });
+
+  it('words a declined attempt with the exported failure reasons', async () => {
+    const order = seed('pending', {
+      lastPaymentAttempt: {
+        id: crypto.randomUUID(),
+        status: 'failed',
+        amountMinor: 12_000,
+        failureReason: 'insufficient_funds',
+        createdAt: NOW(),
+        updatedAt: NOW(),
+      },
+    });
+    await openOrder(order.id);
+    expect(screen.getByText(/The card has insufficient funds\./)).toBeInTheDocument();
+  });
+
+  it('offers no actions on a zero-total order (nothing to pay or refund)', async () => {
+    const order = seed('paid', {
+      totals: {
+        subtotalNetMinor: 10_000,
+        discountTotalMinor: 10_000,
+        vatTotalMinor: 0,
+        totalMinor: 0,
+      },
+    });
+    await openOrder(order.id);
+    expect(screen.getByText(/paid in full by your coupon/i)).toBeInTheDocument();
+    expect(screen.getByTestId('no-actions')).toBeInTheDocument();
   });
 });
