@@ -2,6 +2,8 @@
 // Packages may request extra blocks (for example React rules for apps/web) via docs/handoff.md.
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -53,5 +55,16 @@ export default tseslint.config(
     files: ['apps/web/**'],
     languageOptions: { globals: globals.browser },
   },
+  // --- apps/web: React rules (added by the frontend builder, see docs/handoff.md) ---
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ...reactHooks.configs.flat['recommended-latest'],
+  },
+  {
+    files: ['apps/web/src/**/*.tsx'],
+    ignores: ['apps/web/src/**/*.test.tsx', 'apps/web/src/test/**'],
+    ...reactRefresh.configs.vite,
+  },
+  // --- end apps/web ---
   prettier,
 );

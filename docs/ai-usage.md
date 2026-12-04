@@ -5,6 +5,36 @@ and what was corrected. Each agent adds entries as it goes. Newest entries first
 
 ---
 
+## Frontend builder — F1: app shell and API client
+
+**Representative prompt.** "Replace the `apps/web` placeholder with Vite, React, TypeScript,
+Tailwind, React Router and TanStack Query; mobile-first layout with placeholder routes; an API
+client for `/api/v1` that adds `X-Customer-Email` from session state, creates an
+`Idempotency-Key` for create, pay and refund, and maps `{ code, message }` error bodies to clear
+messages. Do not invent endpoint types: they come from `@fena/shared` at gate B."
+
+**What the AI did.**
+
+- Checked current package versions in the registry (React Router 8, jest-dom 8, Tailwind 4) and
+  read React Router 8's exports and changelog before relying on its API.
+- Kept the idempotency key per customer action rather than per HTTP call: a double click or a
+  retry after a network error must reuse the key, while a changed body (new `expectedTotal`
+  after `PRICE_CHANGED`) needs a new one, or the API answers 409 for a reused key.
+- Added a UUID fallback for `crypto.randomUUID`, which only exists in secure contexts, so the dev
+  server still works when opened from a phone over the LAN.
+- Injected the API client, session store and query client through context, so tests render the
+  real route table in a memory router with their own instances.
+- Smoke-tested the Vite proxy against a stub server and ran the Dockerfile's build command.
+
+**Corrections made during the step.**
+
+- The first lint run failed on React Fast Refresh (hooks exported from provider files) and on
+  unbound store methods passed to `useSyncExternalStore`: contexts and hooks moved to `.ts`
+  files, and the store methods became arrow-function properties.
+- Root typecheck failed for the api and worker after filtered `pnpm add` calls in a fresh
+  worktree; a full `pnpm install` linked the workspace packages again (an environment issue, not
+  a code one).
+
 ## DevOps architect — D4 and D5: test environment and CI
 
 **Representative prompt.** "Write `docker-compose.test.yml` per tab 5 and Node scripts behind
