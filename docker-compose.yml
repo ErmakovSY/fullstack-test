@@ -4,7 +4,10 @@
 #   docker compose --profile app up -d   full stack in containers (end-to-end tests, final check)
 #
 # Values come from .env (see .env.example); every variable has a default so the file
-# also works without one.
+# also works without one. Inside the network, services reach each other by name
+# (postgres:5432, redis-cache:6379, redis-queue:6379, payment-sim:4001, email-sim:4002).
+# Simulators deliver webhooks to host.docker.internal:<API_PORT>, which reaches the API
+# both when it runs on the host and when it runs as the api container (published port).
 
 name: fena
 
@@ -13,6 +16,33 @@ x-healthcheck-defaults: &healthcheck-defaults
   timeout: 3s
   retries: 20
   start_period: 10s
+
+x-node-build: &node-build
+  context: .
+  dockerfile: infra/docker/node.Dockerfile
+
+# Environment shared by the api, worker and migrate containers.
+x-app-env: &app-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgres://fena:fena@postgres:5432/fena_dev
+  REDIS_CACHE_URL: redis://redis-cache:6379/0
+  REDIS_QUEUE_URL: redis://redis-queue:6379/0
+  WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
+  INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-dev-internal-token}
+  ORDER_EXPIRY_MS: ${ORDER_EXPIRY_MS:-600000}
+  SWEEPER_INTERVAL_MS: ${SWEEPER_INTERVAL_MS:-30000}
+  CATALOGUE_CACHE_TTL_SECONDS: ${CATALOGUE_CACHE_TTL_SECONDS:-45}
+  RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
+  RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+  PAYMENT_PROVIDER_URL: http://payment-sim:4001
+  PAYMENT_PROVIDER_PUBLIC_URL: ${PAYMENT_PROVIDER_PUBLIC_URL:-http://localhost:4001}
+  PAYMENT_PROVIDER_API_KEY: ${PAYMENT_PROVIDER_API_KEY:-sk_test_fena_dev}
+  PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-whsec_fena_dev}
+  PAYMENT_RETURN_URL: ${PAYMENT_RETURN_URL:-http://localhost:5173/orders}
+  EMAIL_PROVIDER_URL: http://email-sim:4002
+  EMAIL_PROVIDER_API_KEY: ${EMAIL_PROVIDER_API_KEY:-em_test_fena_dev}
+  EMAIL_FROM: ${EMAIL_FROM:-orders@fena.local}
 
 services:
   postgres:
@@ -59,6 +89,173 @@ services:
       test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
       <<: *healthcheck-defaults
 
+  # --- Simulated external providers (default set: needed by apps on the host) ---
+
+  payment-sim:
+    build:
+      <<: *node-build
+      args:
+        APP: payment-sim
+    image: fena-payment-sim:local
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PAYMENT_SIM_PORT: 4001
+      PAYMENT_SIM_DATA_DIR: /data
+      PAYMENT_SIM_PUBLIC_URL: ${PAYMENT_PROVIDER_PUBLIC_URL:-http://localhost:4001}
+      # Development account, created or updated at startup.
+      PAYMENT_SIM_DEV_API_KEY: ${PAYMENT_PROVIDER_API_KEY:-sk_test_fena_dev}
+      PAYMENT_SIM_DEV_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-whsec_fena_dev}
+      PAYMENT_SIM_DEV_WEBHOOK_URL: ${PAYMENT_WEBHOOK_URL:-http://host.docker.internal:3000/webhooks/payments}
+    ports:
+      - '${PAYMENT_SIM_PORT:-4001}:4001'
+    volumes:
+      - payment-sim-data:/data
+    extra_hosts:
+      # Docker Desktop provides this name; on Linux (CI) map it to the host gateway.
+      - 'host.docker.internal:host-gateway'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4001/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      <<: *healthcheck-defaults
+
+  email-sim:
+    build:
+      <<: *node-build
+      args:
+        APP: email-sim
+    image: fena-email-sim:local
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      EMAIL_SIM_PORT: 4002
+      EMAIL_SIM_DATA_DIR: /data
+      EMAIL_SIM_DEV_API_KEY: ${EMAIL_PROVIDER_API_KEY:-em_test_fena_dev}
+    ports:
+      - '${EMAIL_SIM_PORT:-4002}:4002'
+    volumes:
+      - email-sim-data:/data
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4002/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      <<: *healthcheck-defaults
+
+  # --- Application containers (profile "app": end-to-end tests and final check) ---
+
+  migrate:
+    profiles: ['app']
+    build:
+      <<: *node-build
+      args:
+        APP: api
+    image: fena-api:local
+    # One-shot: migrations, then the idempotent seed. Never run from several instances.
+    command: ['sh', '-c', 'node dist/migrate.js && node dist/seed.js']
+    restart: 'no'
+    environment:
+      <<: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    profiles: ['app']
+    build:
+      <<: *node-build
+      args:
+        APP: api
+    image: fena-api:local
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      API_PORT: 3000
+    ports:
+      - '${API_PORT:-3000}:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+      payment-sim:
+        condition: service_healthy
+      email-sim:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      <<: *healthcheck-defaults
+
+  worker:
+    profiles: ['app']
+    build:
+      <<: *node-build
+      args:
+        APP: worker
+    image: fena-worker:local
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      WORKER_HEALTH_PORT: 3001
+    ports:
+      - '${WORKER_HEALTH_PORT:-3001}:3001'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+      payment-sim:
+        condition: service_healthy
+      email-sim:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      <<: *healthcheck-defaults
+
+  web:
+    profiles: ['app']
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000/api/v1}
+    image: fena-web:local
+    restart: unless-stopped
+    ports:
+      - '${WEB_PORT:-5173}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1']
+      <<: *healthcheck-defaults
+
 volumes:
   postgres-data:
   redis-queue-data:
+  payment-sim-data:
+  email-sim-data:
