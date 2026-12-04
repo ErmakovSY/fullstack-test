@@ -1,0 +1,132 @@
+# CI for the Fena Orders monorepo. Runs on every push to dev (the base branch), so a merge
+# that breaks the build is visible at once. Also runnable by hand from the Actions tab.
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: true
+  # The scripts read .env when present; CI relies on the defaults from .env.example.
+  TEST_INFRA: compose
+
+jobs:
+  checks:
+    name: Lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Installs the pnpm version pinned in package.json (packageManager).
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Validate Compose files
+        run: |
+          docker compose config -q
+          docker compose --profile app config -q
+          docker compose -f docker-compose.test.yml --profile test config -q
+
+  integration:
+    name: Integration tests (Compose test profile)
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Starts postgres-test, redis-cache-test, redis-queue-test and the simulators,
+      # waits for health, runs every package's test:integration, removes the containers.
+      - name: Integration, provider and worker tests
+        run: pnpm test:integration
+        env:
+          KEEP_TEST_INFRA: '1' # keep containers so the logs step below can read them
+
+      - name: Container logs
+        if: failure()
+        run: docker compose -f docker-compose.test.yml --profile test logs --tail 200
+
+      - name: Tear down
+        if: always()
+        run: docker compose -f docker-compose.test.yml --profile test down -v
+
+  e2e:
+    name: End-to-end tests (full stack)
+    needs: integration
+    # Enabled once gate D is reached: set the repository variable RUN_E2E=true
+    # (Settings > Secrets and variables > Actions > Variables). Skipped until then.
+    if: ${{ vars.RUN_E2E == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        if: ${{ hashFiles('e2e/package.json') != '' }}
+        run: pnpm --filter ./e2e exec playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: pnpm test:e2e
+        env:
+          KEEP_TEST_INFRA: '1'
+
+      - name: Container logs
+        if: failure()
+        run: docker compose --profile app logs --tail 200
+
+      - name: Playwright report
+        if: ${{ !cancelled() && hashFiles('e2e/playwright-report/**') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
+
+      - name: Tear down
+        if: always()
+        run: docker compose --profile app down -v

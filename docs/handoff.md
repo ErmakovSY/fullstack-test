@@ -5,6 +5,33 @@ Newest entries first. A change in another agent's area is requested here; the ow
 
 ---
 
+## DevOps deviations from the plan (2026-12-04)
+
+| Plan says                                                                                                   | What was built                                                                                                                                              | Why                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tab 5: the shared Postgres container hosts `fena_test`; tab 6 D4: test Postgres on tmpfs with its own ports | Both: dev Postgres has `fena_test` + `fena_test_template`; the Compose test profile adds `postgres-test` on tmpfs (5433) and its own Redis pair (6381/6382) | Compose mode (CI, `pnpm test:integration`) is fast and never touches dev data; `TEST_INFRA=external` uses the dev containers or native services |
+| D2/D3: simulators listed with the app containers                                                            | payment-sim and email-sim are in the default Compose set; api, worker, web and migrate are behind profile `app`                                             | Apps run on the host in development and need the simulators running in Docker                                                                   |
+| D4: test profile as a separate file                                                                         | `docker-compose.test.yml` includes `docker-compose.yml`                                                                                                     | Valid on its own (`docker compose -f docker-compose.test.yml config`) and shares the simulator containers instead of duplicating them           |
+| D1: push `dev`                                                                                              | Branches exist locally only                                                                                                                                 | Pushing is done outside this agent's task                                                                                                       |
+| D1: Node LTS pinned                                                                                         | Node 22 (`.nvmrc`, `engines >=22.12 <23`); TypeScript 5.9, not 7                                                                                            | Requested Node 22; typescript-eslint supports TypeScript below 6.1                                                                              |
+| D5: CI on pushes to `dev`                                                                                   | Also on `main` and manual dispatch                                                                                                                          | Cheap, and `main` gets the same check at the final merge                                                                                        |
+| Tab 5: end-to-end on the full stack                                                                         | `pnpm test:e2e` runs the `app` profile against the development database and volumes                                                                         | Same stack as the final check; the seed is idempotent                                                                                           |
+
+## D5 — CI (DevOps, 2026-12-04)
+
+`.github/workflows/ci.yml` runs on every push to `dev` (and `main`, and by hand):
+
+1. **checks**: `pnpm install --frozen-lockfile`, `lint`, `typecheck`, `test`, `build`, and
+   `docker compose config` for both compose files.
+2. **integration** (after checks): `pnpm test:integration` on the Compose test profile;
+   container logs are printed on failure.
+3. **e2e** (after integration): skipped until the repository variable `RUN_E2E` is set to
+   `true` (do this at gate D). Installs Playwright Chromium for `e2e/`, runs `pnpm test:e2e`,
+   uploads `e2e/playwright-report`.
+
+Rule from tab 6: a merge that turns `dev` red is fixed by whoever merged it, before anything
+else. Run `pnpm lint && pnpm typecheck && pnpm test` (and `pnpm test:integration`) before merging.
+
 ## D4 — test environment (DevOps, 2026-12-04)
 
 - `docker-compose.test.yml` includes `docker-compose.yml` (same project `fena`) and adds, under
