@@ -38,6 +38,39 @@ important behaviours."
 - One expected total in a test was miscalculated by hand (the coupon only applied to the
   electronics line); the code was right and the test was corrected.
 
+## Backend builder — B2 to B5: database, simulators, orders and payments
+
+**Representative prompt.** "Continue with B2 to B5: Drizzle schema and migrations with the partial
+unique indexes, idempotent seed import, payment-sim and email-sim per tab 3, adapters with
+contract tests, the Orders API and the payment flow, with integration tests for the tab 5
+scenarios that do not need the worker. Merge each step into dev."
+
+**What the AI did.**
+
+- Made every state change table-driven: one `applyOrderEvent` applies a row of the domain's
+  side-effects table (conditional status update, stock in ascending product order, coupon,
+  counters, outbox), so payment, expiry, zero-total orders and refunds share one code path.
+- Wrote concurrency tests that fire real requests in parallel (last item, last coupon use,
+  opposite lock order, double submit, three Pay clicks) and a pay-vs-expire race repeated six
+  times with both outcomes checked.
+- Checked BullMQ 6's new connection API and release dates in the registry before pinning
+  versions (the newest release was one day old, so an older one was pinned).
+- Smoke-tested the documented curl flow against the real server before writing the hand-over.
+
+**Corrections made during the step.**
+
+- `vitest.shared.ts` resolved `pg`'s internal `require('pg-pool')` to the ESM build ("Class extends
+  value [object Module]"); bisected to the `import` resolve condition, worked around in the backend
+  packages and requested the fix from DevOps.
+- The migration runner held one pooled connection for the advisory lock and deadlocked with a
+  pool of one; documented that it needs two.
+- The first order-list cursor carried a JavaScript `Date`, which loses Postgres's microseconds and
+  could skip rows; replaced by an id cursor compared in SQL.
+- A test's hand-computed coupon total was off by one (199.4 rounds to 199); the API was right
+  and answered `PRICE_CHANGED`, the test now takes the total from the preview.
+- Merging B3 into `dev` raced with the frontend's merge; the merge was aborted at once and redone
+  after merging `dev` into the branch, and every later merge first checks that `dev` has not moved.
+
 ## Backend builder — B1: contracts and domain logic
 
 **Representative prompt.** "Step B1 per tab 6: Zod schemas and types for every endpoint in tab 4
