@@ -5,6 +5,27 @@ Newest entries first. A change in another agent's area is requested here; the ow
 
 ---
 
+## F5 — refunds, end-to-end tests, responsive check (Frontend, 2026-12-04)
+
+- **Refund (web):** confirm step → `POST /orders/:id/refund` with one `Idempotency-Key` per
+  action (reset after the 202, so asking again after a permanent failure is a new request);
+  `refund_pending` is polled every 3 s; `refunded` and failed states use
+  `REFUND_FAILURE_REASONS` wording, and a failed refund offers "Request the refund again". The
+  mocks follow the API (refund success, or a permanent failure back to `paid` via
+  `mockDb.failNextRefunds`).
+- **End-to-end (`e2e/`, `@fena/e2e`, Playwright 1.65):** `order-lifecycle.spec.ts` is tab 5's
+  scenario (coupon + delivery to IE for a GB customer → declined → paid on the hosted checkout →
+  email in the inbox → refund → refunded) and `responsive.spec.ts` checks five screens at 375 /
+  768 / 1280 px. Run with `pnpm test:e2e` (see `e2e/README.md`, including Windows with Docker
+  Desktop). Verified green here twice with `TEST_INFRA=external` on native Postgres/Redis, the
+  simulators, api, worker and web (4 tests, about 17 s).
+- **Responsive:** no sideways scrolling and the right navigation at each width; one fix (an
+  unavailable product showed "No price in GBP" and "Not sold in GBP"; now only the reason).
+
+**For DevOps:** CI already installs Chromium with `playwright install --with-deps chromium` for
+`e2e/` and uploads `e2e/playwright-report`; the e2e job can be switched on (`RUN_E2E=true`). I
+could not run the Compose mode here (no Docker); it was verified in external mode only.
+
 ## F4 — web app on the real API (Frontend, 2026-12-04)
 
 The web app talks to the API by default; the MSW mocks stay for component tests and for
