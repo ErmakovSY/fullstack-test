@@ -50,6 +50,30 @@ code; the provisional F1 types and codes are gone (`INVALID_ORDER_STATE` include
 
 **For DevOps:** please add `VITE_API_MOCKS=false` (with a comment) to `.env.example`.
 
+## B2 — database, migrations, seed (Backend, 2026-12-04)
+
+- Drizzle schema `apps/api/src/db/schema.ts`; SQL migrations in `infra/db/migrations`
+  (`pnpm --filter @fena/api db:generate` after a schema change). `pnpm db:migrate` applies them
+  under an advisory lock; `pnpm db:seed` is an idempotent upsert (rules in `infra/seed/README.md`).
+- `infra/seed/data/{customers,products}.json` are **stand-ins** for the provided data, in the
+  brief's exact shape; the real files can be dropped in unchanged. Tab 5 fixtures are in
+  `infra/seed/fixtures.json`, loaded when `SEED_FIXTURES=1` or `NODE_ENV` is not `production`.
+- The api build copies migrations and seed data to `apps/api/dist/assets`, so the image's
+  `node dist/migrate.js && node dist/seed.js` works with the current Dockerfile (no change needed).
+- Integration tests: global setup migrates `fena_test_template`; each Vitest worker clones
+  `fena_test_w<pool id>` from it and resets to provided data + fixtures before each test.
+
+**Requests to DevOps:**
+
+1. `vitest.shared.ts`: the resolve conditions include `import`, which Vite also applies to
+   `require()` inside CommonJS packages, so `pg` got the ESM build of `pg-pool` ("Class extends
+   value [object Module]"). Please use `['@fena/source', 'module', 'node', 'development|production']`.
+   Until then the backend packages use a local copy (`apps/*/vitest.node.ts`).
+2. For end-to-end runs on the compose stack, set `SEED_FIXTURES=1` on the `migrate` service if the
+   Playwright scenario needs the fixture customers (it runs with `NODE_ENV=production`).
+3. pnpm reports `msgpackr-extract` (optional native speed-up of BullMQ) as an ignored build
+   script; it is optional and BullMQ falls back to pure JS, so no change is needed.
+
 ## Gate B — contracts published (Backend, 2026-12-04)
 
 `@fena/shared` (`packages/shared`) holds the whole HTTP contract; `@fena/domain` holds the pure

@@ -1,3 +1,3 @@
-import { unitConfig } from '../../vitest.shared.ts';
+import { unitConfig } from './vitest.node.ts';
 
 export default unitConfig;
