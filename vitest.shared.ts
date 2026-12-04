@@ -5,15 +5,31 @@
 // Package configs:
 //   vitest.config.ts              export default unitConfig;          (pnpm test)
 //   vitest.integration.config.ts  export default integrationConfig;   (pnpm test:integration)
-// Extend with mergeConfig(unitConfig, {...}) but do not re-set include/exclude through
-// mergeConfig: it concatenates arrays.
+// Extend with mergeConfig(integrationConfig, { test: { globalSetup: [...] } }), but do not
+// re-set include/exclude through mergeConfig: it concatenates arrays.
+//
+// Resolve conditions = Vite's defaults plus "@fena/source". Do not add "import"/"require"/
+// "default": Vite applies the list to require() inside CommonJS packages too, so "import" made
+// pg's require('pg-pool') load the ESM build ("Class extends value [object Module]").
 import { defineConfig } from 'vitest/config';
 
-const conditions = ['@fena/source', 'module', 'node', 'import', 'default'];
+/** Condition that maps workspace packages to their TypeScript sources. */
+export const sourceCondition = '@fena/source';
+
+/** Node packages (api, worker, simulators, domain, shared): Vite's defaultServerConditions. */
+export const nodeConditions = [sourceCondition, 'module', 'node', 'development|production'];
+
+/**
+ * Browser code (apps/web): Vite's defaultClientConditions. apps/web gets the same list from
+ * its vite.config.ts (`[sourceCondition, ...defaultClientConditions]`).
+ */
+export const browserConditions = [sourceCondition, 'module', 'browser', 'development|production'];
 
 const resolveConfig = {
-  resolve: { conditions },
-  ssr: { resolve: { conditions, externalConditions: ['@fena/source'] } },
+  resolve: { conditions: nodeConditions },
+  ssr: {
+    resolve: { conditions: nodeConditions, externalConditions: [sourceCondition] },
+  },
 };
 
 /** Unit tests: *.test.ts, no infrastructure. */
