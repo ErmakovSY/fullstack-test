@@ -1,7 +1,7 @@
 // Placeholder created by the DevOps scaffold (D1/D3) so the workspace builds and the
 // container is health-checkable. The backend builder replaces this with the real service.
 import { createServer } from 'node:http';
-import { SHARED_PACKAGE } from '@fena/shared';
+import { API_PREFIX } from '@fena/shared';
 
 const SERVICE = 'api';
 const port = Number(process.env.API_PORT ?? 3000);
@@ -25,7 +25,7 @@ const server = createServer((req, res) => {
 
 server.listen(port, host, () => {
   log(`placeholder listening on http://${host}:${port}`);
-  log(`linked ${SHARED_PACKAGE}`);
+  log(`linked @fena/shared (API prefix ${API_PREFIX})`);
 });
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
