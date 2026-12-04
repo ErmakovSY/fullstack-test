@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { routePaths } from '../app/routePaths';
+import { cartItemCount } from '../cart/cartStore';
+import { useCart, useCartStore } from '../cart/useCart';
 import { useSession, useSessionStore } from '../session/useSession';
 import { NavIcon, type NavIconName } from './NavIcon';
 
@@ -23,11 +25,15 @@ const NAV_ITEMS: NavItem[] = [
 export function AppLayout() {
   const session = useSession();
   const sessionStore = useSessionStore();
+  const cartStore = useCartStore();
+  const itemCount = cartItemCount(useCart());
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const signedIn = Boolean(session?.customer);
 
   function switchCustomer() {
     sessionStore.clear();
+    cartStore.reset();
     // Never show one customer's cached orders to the next one.
     queryClient.clear();
     void navigate(routePaths.start);
@@ -38,13 +44,13 @@ export function AppLayout() {
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4">
           <Link
-            to={session ? routePaths.products : routePaths.start}
+            to={signedIn ? routePaths.products : routePaths.start}
             className="text-lg font-semibold tracking-tight text-slate-900"
           >
             Fena<span className="text-indigo-600"> Orders</span>
           </Link>
 
-          {session && (
+          {signedIn && session && (
             <nav aria-label="Main" className="ml-4 hidden gap-1 md:flex">
               {NAV_ITEMS.map((item) => (
                 <NavLink
@@ -59,12 +65,13 @@ export function AppLayout() {
                   }
                 >
                   {item.label}
+                  {item.icon === 'cart' && itemCount > 0 && <CountBadge count={itemCount} />}
                 </NavLink>
               ))}
             </nav>
           )}
 
-          {session && (
+          {signedIn && session && (
             <div className="ml-auto flex min-w-0 items-center gap-2">
               <span
                 className="hidden max-w-[14rem] truncate text-sm text-slate-600 sm:inline"
@@ -86,12 +93,12 @@ export function AppLayout() {
       </header>
 
       <main
-        className={`mx-auto w-full max-w-5xl flex-1 px-4 py-6 ${session ? 'pb-24 md:pb-8' : ''}`}
+        className={`mx-auto w-full max-w-5xl flex-1 px-4 py-6 ${signedIn ? 'pb-24 md:pb-8' : ''}`}
       >
         <Outlet />
       </main>
 
-      {session && (
+      {signedIn && session && (
         <nav
           aria-label="Main mobile"
           className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
@@ -107,7 +114,14 @@ export function AppLayout() {
                     }`
                   }
                 >
-                  <NavIcon name={item.icon} />
+                  <span className="relative">
+                    <NavIcon name={item.icon} />
+                    {item.icon === 'cart' && itemCount > 0 && (
+                      <span className="absolute -top-1.5 -right-2.5">
+                        <CountBadge count={itemCount} />
+                      </span>
+                    )}
+                  </span>
                   {item.label}
                 </NavLink>
               </li>
@@ -116,5 +130,16 @@ export function AppLayout() {
         </nav>
       )}
     </div>
+  );
+}
+
+function CountBadge({ count }: { count: number }) {
+  return (
+    <span
+      className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1.5 text-[11px] leading-5 font-semibold text-white"
+      aria-label={`${count} ${count === 1 ? 'item' : 'items'} in cart`}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
   );
 }

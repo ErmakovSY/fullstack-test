@@ -44,6 +44,51 @@ idempotent calls with the same key, errors classified transient/permanent),
 4xx as permanent; the job retries). Contract tests: `apps/api/test/payment-provider.int.test.ts`,
 `apps/worker/test/email-provider.int.test.ts`. No compose or env changes needed.
 
+## F2 and F3 — screens on mocks (Frontend, 2026-12-04)
+
+`apps/web` now uses `@fena/shared` for every request, response, enum, header name and error
+code; the provisional F1 types and codes are gone (`INVALID_ORDER_STATE` included).
+
+- **Typed calls** (`apps/web/src/api/ordersApi.ts`): paths come from `endpoints` (via
+  `buildPath`), bodies are `CreateOrderRequest` etc., and every success body is parsed with the
+  endpoint's response schema (a drift shows as `INVALID_RESPONSE`). Errors keep the flat body;
+  `error.detailsFor('PRICE_CHANGED')` gives typed details. Every `ErrorCode` has a message
+  (`Record<ErrorCode, string>`), so a new code fails the web typecheck until it gets one.
+- **Screens:** start (lookup, exact-case email), products (net + VAT-inclusive estimate, stock
+  levels, not-purchasable reasons, 0–99 steppers, delivery country), cart and review (live
+  preview debounced 250 ms, coupon selector from `couponOptions` with reasons, blocked submit on a
+  rejected coupon or `insufficientStock`, `PRICE_CHANGED` shows `details.preview` and the old and
+  new totals), orders list (cursor "Load more", both status badges), order detail (both
+  statuses, lines with discount and VAT, last attempt with decline reason, refund state, cosmetic
+  countdown that refetches at zero, actions from `availableActions`, polling every 3 s while
+  `pending` or `refund_pending`). A zero-total order is shown as paid by coupon, with no Pay.
+- **Idempotency:** one key per action and request body (`useIdempotencyKey().keyFor(body)`), so
+  retries reuse it and a changed body (new `expectedTotal`) gets a new one; reset after success.
+- **Mocks** (`apps/web/src/mocks`): MSW handlers generated from `endpoints` validate headers,
+  params, query and body with the contract schemas (400 `VALIDATION_ERROR`) and parse every
+  response with the response schema. Behind them a small in-memory backend prices baskets with
+  `@fena/domain` (dev dependency of the web app only), and simulates idempotency, PRICE_CHANGED,
+  stock reservation, expiry on read, one open checkout, test-card outcomes and refunds.
+  Development on mocks: `VITE_API_MOCKS=true pnpm --filter @fena/web dev` (MSW 3 `msw/vite`
+  plugin serves the worker; the mocks are removed from production builds).
+
+**Requests to the backend:**
+
+1. **Zero-total orders:** the coordinator says they are confirmed at once without a checkout,
+   while the B1 notes list it as open for B5. The UI expects `POST /orders` to return
+   `paymentStatus: 'paid'`, `orderStatus: 'confirmed'`, `availableActions: []` (refund allowed
+   later as usual). Please confirm in this file and in tab 2.
+2. **Return URL (F4):** the hosted checkout should return the browser to the web app's
+   `/orders/:orderId` (an SPA route; the page polls until the webhook result is in), e.g.
+   `PAYMENT_RETURN_URL=${WEB_ORIGIN}/orders/{orderId}`.
+3. **Bundle size:** the root entry of `@fena/shared` also exports the OpenAPI generator, which
+   pulls `z.toJSONSchema` into the browser bundle (about 40 kB gzip). Could it move to a
+   subpath (`@fena/shared/openapi`) used by the API and the generate script?
+4. Nice to have: the known `failureReason` values of payment attempts and refunds (for example
+   `card_declined`, `insufficient_funds`) as an exported list, so the UI copy follows them.
+
+**For DevOps:** please add `VITE_API_MOCKS=false` (with a comment) to `.env.example`.
+
 ## B2 — database, migrations, seed (Backend, 2026-12-04)
 
 - Drizzle schema `apps/api/src/db/schema.ts`; SQL migrations in `infra/db/migrations`

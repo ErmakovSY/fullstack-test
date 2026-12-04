@@ -21,26 +21,31 @@ export function newIdempotencyKey(cryptoImpl: Crypto | undefined = globalThis.cr
 }
 
 export interface IdempotencyKeyHandle {
-  /** The key of the current action: created on first use, then the same until reset(). */
-  get(): string;
-  /** Start a new action: call after success, or when the request body changes. */
+  /**
+   * The key for this request: the same while the request (body, path) stays the same, a new one
+   * as soon as it changes. A double click or a retry after a network error therefore reuses the
+   * key, while a changed body (a new expectedTotal after PRICE_CHANGED) never reuses it, which
+   * the API would reject as IDEMPOTENCY_KEY_REUSED.
+   */
+  keyFor(request: unknown): string;
+  /** Forget the key after success, so the next action (e.g. paying again later) is new. */
   reset(): void;
 }
 
-/**
- * One idempotency key per customer action (create order, pay, refund).
- *
- * A double click or a retry after a network error must reuse the same key, so the API returns the
- * first result instead of acting twice. A different request (for example a new expectedTotal
- * after PRICE_CHANGED) needs a new key, or the API answers 409 for a reused key: reset() then.
- */
+/** One idempotency key per customer action (create order, pay, refund). */
 export function useIdempotencyKey(): IdempotencyKeyHandle {
-  const key = useRef<string | null>(null);
+  const current = useRef<{ fingerprint: string; key: string } | null>(null);
   return useMemo(
     () => ({
-      get: () => (key.current ??= newIdempotencyKey()),
+      keyFor: (request: unknown) => {
+        const fingerprint = JSON.stringify(request) ?? '';
+        if (current.current?.fingerprint !== fingerprint) {
+          current.current = { fingerprint, key: newIdempotencyKey() };
+        }
+        return current.current.key;
+      },
       reset: () => {
-        key.current = null;
+        current.current = null;
       },
     }),
     [],

@@ -7,11 +7,14 @@ export interface StartLocationState {
   from?: string;
 }
 
-/** Sends visitors without a customer session to the start screen, then back where they were. */
+/**
+ * Sends visitors without a checked customer (lookup result) to the start screen, then back where
+ * they were.
+ */
 export function RequireCustomer() {
   const session = useSession();
   const location = useLocation();
-  if (!session) {
+  if (!session?.customer) {
     const state: StartLocationState = { from: `${location.pathname}${location.search}` };
     return <Navigate to={routePaths.start} replace state={state} />;
   }

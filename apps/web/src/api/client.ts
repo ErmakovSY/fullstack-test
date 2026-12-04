@@ -1,8 +1,7 @@
-import { ApiError, CLIENT_ERROR_CODES, isApiErrorBody } from './errors';
+import { CUSTOMER_EMAIL_HEADER, IDEMPOTENCY_KEY_HEADER, REQUEST_ID_HEADER } from '@fena/shared';
+import { ApiError, CLIENT_ERROR_CODES, readErrorBody } from './errors';
 
-export const CUSTOMER_EMAIL_HEADER = 'X-Customer-Email';
-export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
-export const REQUEST_ID_HEADER = 'x-request-id';
+export { CUSTOMER_EMAIL_HEADER, IDEMPOTENCY_KEY_HEADER, REQUEST_ID_HEADER };
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export type QueryValue = string | number | boolean | null | undefined;
@@ -141,11 +140,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
 
     if (!response.ok) {
-      const errorBody = isApiErrorBody(payload) ? payload : undefined;
+      const { body: errorBody, looseCode, looseMessage } = readErrorBody(payload);
       throw new ApiError({
         status: response.status,
-        code: errorBody?.code ?? `HTTP_${response.status}`,
+        code: errorBody?.code ?? looseCode ?? `HTTP_${response.status}`,
         body: errorBody,
+        serverMessage: looseMessage,
         requestId,
       });
     }

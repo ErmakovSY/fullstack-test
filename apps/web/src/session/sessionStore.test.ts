@@ -1,3 +1,4 @@
+import { exampleCustomerLookup } from '@fena/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { createSessionStore, SESSION_STORAGE_KEY } from './sessionStore';
 
@@ -6,15 +7,16 @@ describe('createSessionStore', () => {
     const store = createSessionStore(window.sessionStorage);
     expect(store.getSnapshot()).toBeNull();
 
-    store.setSession({ email: '  Ada@Example.com ', customer: null });
+    // Kept exactly as entered: the API matches emails exactly.
+    store.setSession({ email: 'Ada@Example.com', customer: null });
     expect(store.getSnapshot()).toEqual({ email: 'Ada@Example.com', customer: null });
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
 
-    store.setCustomer({ currency: 'GBP', deliveryCountry: 'GB' });
+    store.setCustomer(exampleCustomerLookup);
     const reloaded = createSessionStore(window.sessionStorage);
     expect(reloaded.getSnapshot()).toEqual({
       email: 'Ada@Example.com',
-      customer: { currency: 'GBP', deliveryCountry: 'GB' },
+      customer: exampleCustomerLookup,
     });
   });
 
@@ -39,6 +41,12 @@ describe('createSessionStore', () => {
     window.sessionStorage.setItem(SESSION_STORAGE_KEY, '{not json');
     expect(createSessionStore(window.sessionStorage).getSnapshot()).toBeNull();
     window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ email: 42 }));
+    expect(createSessionStore(window.sessionStorage).getSnapshot()).toBeNull();
+    // A stored lookup result that no longer matches the contract is dropped.
+    window.sessionStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({ email: 'a@b.c', customer: { currency: 'GBP' } }),
+    );
     expect(createSessionStore(window.sessionStorage).getSnapshot()).toBeNull();
   });
 
