@@ -1,36 +1,44 @@
-// Placeholder created by the DevOps scaffold (D1/D3) so the workspace builds and the
-// container is health-checkable. The backend builder replaces this with the real service.
-import { createServer } from 'node:http';
-import { API_PREFIX } from '@fena/shared';
+// API entry point: validate config, wire dependencies, listen; on SIGTERM stop accepting
+// requests, finish the ones in flight, then close connections.
+import { ConfigError, loadConfig } from './config.js';
+import { buildApp, createRuntime } from './server.js';
 
-const SERVICE = 'api';
-const port = Number(process.env.API_PORT ?? 3000);
-const host = process.env.HOST ?? '0.0.0.0';
-
-function log(message: string): void {
-  process.stdout.write(
-    `${JSON.stringify({ service: SERVICE, msg: message, time: new Date().toISOString() })}\n`,
-  );
+let config;
+try {
+  config = loadConfig();
+} catch (error) {
+  console.error(error instanceof ConfigError ? error.message : error);
+  process.exit(1);
 }
 
-const server = createServer((req, res) => {
-  if (req.url === '/health' || req.url === '/ready') {
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', service: SERVICE, placeholder: true }));
-    return;
-  }
-  res.writeHead(404, { 'content-type': 'application/json' });
-  res.end(JSON.stringify({ error: 'NOT_FOUND' }));
+const runtime = createRuntime(config);
+const app = buildApp(runtime.deps, {
+  logger: {
+    level: config.LOG_LEVEL,
+    // No personal data in logs: the customer email travels in a header and the body.
+    redact: [
+      'req.headers["x-customer-email"]',
+      'req.headers.authorization',
+      'req.headers["x-internal-token"]',
+    ],
+  },
 });
 
-server.listen(port, host, () => {
-  log(`placeholder listening on http://${host}:${port}`);
-  log(`linked @fena/shared (API prefix ${API_PREFIX})`);
-});
+await app.listen({ port: config.API_PORT, host: config.HOST });
 
+let closing = false;
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {
-    log(`received ${signal}, shutting down`);
-    server.close(() => process.exit(0));
+    if (closing) return;
+    closing = true;
+    app.log.info({ signal }, 'shutting down');
+    void app
+      .close()
+      .then(() => runtime.close())
+      .then(() => process.exit(0))
+      .catch((error: unknown) => {
+        app.log.error({ err: error }, 'shutdown failed');
+        process.exit(1);
+      });
   });
 }

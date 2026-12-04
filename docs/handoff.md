@@ -5,6 +5,40 @@ Newest entries first. A change in another agent's area is requested here; the ow
 
 ---
 
+## B4 — Orders API (Backend, 2026-12-04)
+
+`apps/api` is the real Fastify API now (`pnpm --filter @fena/api dev`, port `API_PORT`). Every
+route is registered from the `@fena/shared` endpoint registry and validated with its schemas.
+
+- **Contract changes (announced here and in the commit):**
+  1. The OpenAPI generator moved to a subpath: `import { buildOpenApiDocument } from
+'@fena/shared/openapi'`; the root entry no longer exports it (F2/F3 request 3).
+  2. New exports `PAYMENT_FAILURE_REASONS` (`card_declined`, `insufficient_funds`,
+     `authentication_failed`, `expired`, `provider_error`) and `REFUND_FAILURE_REASONS`
+     (`refund_declined_by_bank`, `provider_error`); `failureReason` stays a string, so keep a
+     fallback message (F2/F3 request 4).
+- **Zero-total orders** are confirmed on creation (see the Gate B decisions list): 201 with
+  `confirmed`/`paid`, `paidAt` set and `availableActions: []` (F2/F3 request 1).
+- **Return URL** (B5 uses it): `PAYMENT_RETURN_URL`, default
+  `http://localhost:5173/orders/{orderId}`; `{orderId}` is replaced, and a value without it
+  (like `.env.example`'s `http://localhost:5173/orders`) gets `/<orderId>` appended, so the
+  current `.env.example` already returns to the SPA route (F2/F3 request 2).
+- **HTTP:** `X-Request-Id` echoed when valid (`[A-Za-z0-9._:-]{1,128}`) or generated, on every
+  response and in every error body; CORS for `WEB_ORIGIN` (comma-separated) allows
+  `Content-Type`, `X-Customer-Email`, `Idempotency-Key`, `X-Request-Id` and exposes
+  `X-Request-Id`, `Retry-After`. Catalogue responses carry
+  `Cache-Control: public, max-age=30, stale-while-revalidate=60`.
+- **Orders list cursor** is opaque (an order id); `limit` 1–50, default 20.
+- **Expiry on read:** detail and list expire an overdue `pending` order before answering.
+- **Config** (validated at start-up, the process exits on invalid values): the `.env.example`
+  names, plus optional `CACHE_KEY_PREFIX` (default `fena:`), `QUEUE_PREFIX` (`fena`),
+  `VAT_CACHE_TTL_SECONDS` (60), `PAYMENT_PROVIDER_TIMEOUT_MS` (5000), `DATABASE_POOL_MAX` (10).
+  `INTERNAL_API_TOKEN`, when set, is required as `X-Internal-Token` on `PUT
+/api/v1/internal/vat-rates`.
+- **Queue:** BullMQ queue `orders` (prefix `QUEUE_PREFIX`) with jobs `expire-order` (jobId =
+  order id, delayed by the time left), `cancel-intent` (jobId `cancel-intent-<attemptId>`) and
+  `process-refund` (jobId `refund-<refundId>`); the worker consumes them in B6.
+
 ## B3 — simulators and provider adapters (Backend, 2026-12-04)
 
 **payment-sim** (`apps/payment-sim`, port 4001; state in SQLite under `PAYMENT_SIM_DATA_DIR`):
@@ -270,9 +304,11 @@ response with the endpoint's response schema to get the same guarantee at runtim
   `maxDiscountMinor` < 1, negative `minSubtotalMinor`, or `validFrom` ≥ `validUntil`.
 - VAT rate lookup: `validFrom` inclusive, `validTo` exclusive; overlapping rows → the latest
   `validFrom` wins; no row → `null` (the API then uses the last known rate or answers 503).
-- A 100% coupon gives a zero total. **Open for B5:** how a zero-total order is paid (the
-  provider cannot take a 0 intent); proposal: confirm it without a provider call. Until decided,
-  the UI should treat it like any other order.
+- A 100% coupon gives a zero total. **Decided (coordinator, B4):** `POST /orders` confirms it at
+  once, in the creation transaction, with the side effects of a successful payment (stock
+  deducted, coupon redeemed, `completedOrdersCount` +1, `OrderPaid` outbox event): it comes back
+  `confirmed`/`paid` with `availableActions: []` (no checkout, no expiry job, and no refund,
+  since nothing was charged).
 - `refund_pending → paid` on permanent refund failure is in the state machine; `paid`,
   `refund_pending` and `refunded` orders receiving another success are "duplicate payment,
   auto-refund".

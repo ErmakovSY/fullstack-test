@@ -15,7 +15,6 @@ import {
   apiError,
   isApiErrorResponse,
   ERROR_CODES_WITH_DETAILS,
-  buildOpenApiDocument,
   buildPath,
   endpoints,
   exampleCustomerLookup,
@@ -27,6 +26,7 @@ import {
   exampleStartPayment,
   httpStatusForError,
 } from '../src/index.js';
+import { buildOpenApiDocument } from '../src/openapi.js';
 
 describe('examples satisfy the response schemas', () => {
   it.each([
