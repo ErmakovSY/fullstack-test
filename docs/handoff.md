@@ -5,6 +5,52 @@ Newest entries first. A change in another agent's area is requested here; the ow
 
 ---
 
+## F1 — web app shell and API client (Frontend, 2026-12-04)
+
+`apps/web` is now Vite 8 + React 19 + TypeScript + Tailwind CSS 4 + React Router 8 (data router)
+
+- TanStack Query 5, tested with Vitest (jsdom) + Testing Library. `pnpm --filter @fena/web build`
+  still emits `apps/web/dist/` (index.html + `assets/`) for the nginx image; the `/assets/` and SPA
+  fallback rules in `infra/docker/nginx-web.conf` fit the build as is.
+
+* **Routes:** `/` start (email), `/products`, `/cart`, `/orders`, `/orders/:orderId`; all but `/`
+  need a customer in the session and redirect to `/` otherwise. Screens are placeholders until F2/F3.
+* **API base URL:** `VITE_API_URL` when set (the Docker build arg, absolute), otherwise the
+  same-origin `/api/v1`. `vite` and `vite preview` proxy `/api` to `API_PROXY_TARGET` or
+  `http://localhost:${API_PORT:-3000}`, so leaving `VITE_API_URL` empty in `.env` avoids CORS in dev.
+* **Client** (`apps/web/src/api/client.ts`): `customer: true` adds `X-Customer-Email` from the
+  session store (never in a URL); create order, start payment and refund pass an `Idempotency-Key`
+  held per customer action (`useIdempotencyKey`, reused on retries, reset when the body changes);
+  every failure becomes `ApiError { status, code, userMessage, body, requestId }`.
+* **Session:** `sessionStorage` key `fena.session.v1` holds `{ email, customer }`. Switching the
+  customer clears it and the query cache.
+* **Vitest:** `apps/web/vitest.config.ts` extends the Vite config (jsdom, `src/**/*.test.{ts,tsx}`)
+  instead of `unitConfig`, which is Node-only and `*.ts`-only.
+
+**Requests to the backend (for gate B):**
+
+1. Every error body is `{ code, message, ...details }`. Please export the error codes and the 422
+   reason codes (coupon, price rules) as constants from `@fena/shared`; the provisional table in
+   `apps/web/src/api/errors.ts` is aligned with them at gate B.
+2. `409 PRICE_CHANGED` should carry the new preview figures and the new `expectedTotal`, so the
+   review can be shown again without another preview call.
+3. Keep `@fena/shared` browser-safe: Zod and types only, no `node:` imports or server
+   dependencies in anything reachable from its entry point (Vite bundles it).
+4. Send `x-request-id` on responses. For the cross-origin mode (absolute `VITE_API_URL`), CORS
+   must allow the request headers `Content-Type`, `X-Customer-Email`, `Idempotency-Key` and expose
+   `x-request-id`.
+5. Idempotency: the same key with the same body returns the first result (create, pay, refund);
+   the web app sends a new key whenever the body changes (for example after `PRICE_CHANGED`).
+
+**Notes for DevOps:**
+
+1. Root `eslint.config.js` has a clearly marked `apps/web` block (react-hooks
+   `recommended-latest`, react-refresh `vite`), and the root `devDependencies` gained
+   `eslint-plugin-react-hooks` and `eslint-plugin-react-refresh` (the root config must resolve
+   them). Please keep or move them as you prefer.
+2. No change needed for the container: nginx serves static files only, so the image keeps using
+   the absolute `VITE_API_URL` build arg. The `e2e/` package comes in F5.
+
 ## DevOps deviations from the plan (2026-12-04)
 
 | Plan says                                                                                                   | What was built                                                                                                                                              | Why                                                                                                                                             |
