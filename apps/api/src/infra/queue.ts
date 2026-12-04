@@ -80,3 +80,42 @@ export class BullJobQueue implements JobQueue {
     await this.queue.close();
   }
 }
+
+export const NOTIFICATIONS_QUEUE = 'notifications';
+export const NOTIFICATION_JOBS = { confirmationEmail: 'send-confirmation-email' } as const;
+
+/** Confirmation emails, added by the outbox relay. jobId = order-confirmation-<orderId>. */
+export class NotificationQueue {
+  readonly queue: Queue;
+
+  constructor(
+    url: string,
+    prefix: string,
+    private readonly maxAttempts = 5,
+  ) {
+    this.queue = new Queue(NOTIFICATIONS_QUEUE, {
+      prefix,
+      connection: { url, maxRetriesPerRequest: null, enableOfflineQueue: false },
+    });
+    this.queue.on('error', () => undefined);
+  }
+
+  async confirmationEmail(orderId: string): Promise<void> {
+    await this.queue.add(
+      NOTIFICATION_JOBS.confirmationEmail,
+      { orderId },
+      {
+        jobId: `order-confirmation-${orderId}`,
+        attempts: this.maxAttempts,
+        // The worker's backoff strategy honours Retry-After, else exponential.
+        backoff: { type: 'custom' },
+        removeOnComplete: 1_000,
+        removeOnFail: 5_000,
+      },
+    );
+  }
+
+  async close(): Promise<void> {
+    await this.queue.close();
+  }
+}

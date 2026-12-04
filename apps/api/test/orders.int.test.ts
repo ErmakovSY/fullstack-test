@@ -745,3 +745,24 @@ describe('HTTP behaviour', () => {
     });
   });
 });
+
+describe('rate limiting', () => {
+  it('answers 429 with Retry-After once the limit is reached; health checks are not limited', async () => {
+    const limited = await startTestApp({ rateLimitMax: 3 });
+    try {
+      const c = client(limited.app);
+      const url = '/api/v1/products?currency=GBP&deliveryCountry=GB';
+      for (let i = 0; i < 3; i += 1) expect((await c.get(url)).status).toBe(200);
+      const blocked = await c.get<ApiError>(url);
+      expect(blocked.status).toBe(429);
+      expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+      expect(blocked.body).toMatchObject({
+        code: 'RATE_LIMITED',
+        details: { retryAfterSeconds: expect.any(Number) },
+      });
+      expect((await c.get('/health')).status).toBe(200);
+    } finally {
+      await limited.close();
+    }
+  });
+});

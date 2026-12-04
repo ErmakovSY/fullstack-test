@@ -29,5 +29,7 @@ export const integrationConfig = defineConfig({
     passWithNoTests: true,
     testTimeout: 30_000,
     hookTimeout: 60_000,
+    // Same template database as the api package (migrated once per run).
+    globalSetup: ['../api/test/support/global-setup.ts'],
   },
 });

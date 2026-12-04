@@ -123,6 +123,33 @@ export function buildApp(
     done();
   });
 
+  // Rate limiting stored in redis-cache, so the limit holds across API instances. A fixed window
+  // per client IP over the public API; webhooks and health checks are not limited. If Redis is
+  // down the request is let through (the cache is never a single point of failure).
+  const windowMs = deps.config.RATE_LIMIT_WINDOW_MS;
+  const max = deps.config.RATE_LIMIT_MAX;
+  app.addHook('onRequest', async (request, reply) => {
+    if (
+      !deps.cache ||
+      max === 0 ||
+      request.method === 'OPTIONS' ||
+      !request.url.startsWith('/api/v1/')
+    )
+      return;
+    const window = Math.floor(Date.now() / windowMs);
+    const count = await deps.cache.incrementWindow(`ratelimit:${request.ip}:${window}`, windowMs);
+    if (count === null || count <= max) return;
+    const retryAfterSeconds = Math.max(1, Math.ceil(((window + 1) * windowMs - Date.now()) / 1000));
+    return reply
+      .status(429)
+      .header('retry-after', String(retryAfterSeconds))
+      .send(
+        errorBody('RATE_LIMITED', 'Too many requests, please slow down', request.id, {
+          retryAfterSeconds,
+        }),
+      );
+  });
+
   app.setNotFoundHandler((request, reply) => {
     void reply
       .status(404)

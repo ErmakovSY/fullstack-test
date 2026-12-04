@@ -207,12 +207,18 @@ importers:
 
   apps/worker:
     dependencies:
+      '@fena/api':
+        specifier: workspace:*
+        version: link:../api
       '@fena/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       '@fena/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      bullmq:
+        specifier: 6.7.8
+        version: 6.7.8(ioredis@6.0.0)(pg@8.23.1)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -220,6 +226,15 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+      ioredis:
+        specifier: 6.0.0
+        version: 6.0.0
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
