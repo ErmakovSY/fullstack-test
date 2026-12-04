@@ -4,10 +4,14 @@ import {
   type CouponReasonCode,
   type Currency,
   type OrderStatus,
+  PAYMENT_FAILURE_REASONS,
   type PaymentAttemptStatus,
+  type PaymentFailureReason,
   type PaymentStatus,
   type ProductCategory,
   type ProductUnavailableReason,
+  REFUND_FAILURE_REASONS,
+  type RefundFailureReason,
   type RefundStatus,
   type StockLevel,
 } from '@fena/shared';
@@ -111,20 +115,33 @@ export function couponReasonMessage(
   }
 }
 
-/** Provider decline codes (card_declined, insufficient_funds, ...) in plain words. */
+const PAYMENT_FAILURE_MESSAGES: Record<PaymentFailureReason, string> = {
+  card_declined: 'The card was declined.',
+  insufficient_funds: 'The card has insufficient funds.',
+  authentication_failed: 'The card authentication (3-D Secure) failed.',
+  expired: 'The checkout expired before the payment was completed.',
+  provider_error: 'The payment provider had a problem. No money was taken.',
+};
+
+const REFUND_FAILURE_MESSAGES: Record<RefundFailureReason, string> = {
+  refund_declined_by_bank: 'The bank declined the refund.',
+  provider_error: 'The payment provider had a problem processing the refund.',
+};
+
+function isKnown<T extends string>(list: readonly T[], value: string): value is T {
+  return (list as readonly string[]).includes(value);
+}
+
+/** Plain words for a failed attempt's `failureReason` (PAYMENT_FAILURE_REASONS, free string). */
 export function paymentFailureMessage(reason: string | null): string {
-  switch (reason) {
-    case null:
-      return 'The payment did not go through.';
-    case 'card_declined':
-      return 'The card was declined.';
-    case 'insufficient_funds':
-      return 'The card has insufficient funds.';
-    case 'expired_card':
-      return 'The card has expired.';
-    case 'authentication_failed':
-      return 'The card authentication (3-D Secure) failed.';
-    default:
-      return `The payment failed (${reason.replace(/_/g, ' ')}).`;
-  }
+  if (reason === null) return 'The payment did not go through.';
+  if (isKnown(PAYMENT_FAILURE_REASONS, reason)) return PAYMENT_FAILURE_MESSAGES[reason];
+  return `The payment failed (${reason.replace(/_/g, ' ')}).`;
+}
+
+/** Plain words for a failed refund's `failureReason` (REFUND_FAILURE_REASONS, free string). */
+export function refundFailureMessage(reason: string | null): string {
+  if (reason === null) return 'The refund could not be completed.';
+  if (isKnown(REFUND_FAILURE_REASONS, reason)) return REFUND_FAILURE_MESSAGES[reason];
+  return `The refund failed (${reason.replace(/_/g, ' ')}).`;
 }
