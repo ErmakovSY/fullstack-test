@@ -133,6 +133,44 @@ describe('OrderDetailPage: actions per state (tab 2, section 4.6)', () => {
     expect(screen.getByTestId('no-actions')).toBeInTheDocument();
   });
 
+  it('polls a pending refund until it is refunded', async () => {
+    mockDb.setOutcomeDelay(0);
+    const order = seed('paid');
+    const { user } = await openOrder(order.id);
+    await user.click(screen.getByRole('button', { name: 'Request a full refund' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm refund' }));
+    expect(await screen.findByText('Refund in progress')).toBeInTheDocument();
+    // The next poll (3 s) brings the provider's result.
+    await waitFor(() => expect(screen.getByTestId('status-badges')).toHaveTextContent('Refunded'), {
+      timeout: 4_500,
+    });
+    expect(screen.getByText(/was refunded/)).toBeInTheDocument();
+  });
+
+  it('shows a permanently failed refund with its reason and allows asking again', async () => {
+    mockDb.setOutcomeDelay(0);
+    mockDb.failNextRefunds(1);
+    const order = seed('paid');
+    const { user } = await openOrder(order.id);
+    await user.click(screen.getByRole('button', { name: 'Request a full refund' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm refund' }));
+    expect(await screen.findByText('Refund in progress')).toBeInTheDocument();
+
+    const again = await screen.findByRole(
+      'button',
+      { name: 'Request the refund again' },
+      { timeout: 4_500 },
+    );
+    const failed = screen.getByText('Refund failed').closest('[role="alert"]');
+    expect(failed).toHaveTextContent('The bank declined the refund. You can request it again.');
+    expect(screen.getByTestId('status-badges')).toHaveTextContent('Paid');
+
+    // Asking again is a new request (new key), and this time it goes through.
+    await user.click(again);
+    await user.click(screen.getByRole('button', { name: 'Confirm refund' }));
+    expect(await screen.findByText('Refund in progress')).toBeInTheDocument();
+  });
+
   it('when the countdown reaches zero it refetches and shows the order as cancelled', async () => {
     const order = seed('pending', { expiresAt: new Date(Date.now() + 1_200).toISOString() });
     await openOrder(order.id);

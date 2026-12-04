@@ -5,6 +5,32 @@ and what was corrected. Each agent adds entries as it goes. Newest entries first
 
 ---
 
+## Frontend builder — F5: refunds, Playwright end to end, responsive check
+
+**Representative prompt.** "Gate D is live. Wire the refund with pending, refunded and failed
+states; write tab 5's end-to-end scenario in Playwright, runnable with `pnpm test:e2e`, and run it
+green on the real stack here; check the layout at phone, tablet and desktop widths."
+
+**What the AI did.**
+
+- Read tab 5 and the email-sim inbox routes before writing the scenario, and asserted on what the
+  customer sees: the declined card preselected on the hosted page, the decline message, the
+  paid badges, the email in the inbox (subject, order number, total, coupon) and the refunded
+  order in the list.
+- Made the scenario repeatable: it picks the first usable fixture coupon, because an interrupted
+  run leaves a single-use coupon reserved until its order expires.
+- Turned the responsive check into a test (no sideways scrolling, the right navigation per
+  width) with screenshots attached to the report, and reviewed the screenshots.
+- Used the installed Chrome (`E2E_BROWSER_CHANNEL=chrome`) because Playwright's browser download
+  was not needed here; CI and Windows use Playwright's Chromium.
+
+**Corrections made during the step.**
+
+- The first run failed on selectors, not the app: `getByLabel('Quantity of …')` also matched the
+  "Decrease/Increase quantity of …" buttons, and the navigation name "Main" also matched "Main
+  mobile". Both now use exact names.
+- A mock helper that shortened the refund delay leaked into later tests; `reset()` restores it.
+
 ## Frontend builder — F4: real API and hosted checkout
 
 **Representative prompt.** "Gate C is live. Switch the app from the mocks to the API, redirect

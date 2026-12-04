@@ -164,9 +164,7 @@ function ProductCard({
               </p>
             )}
           </>
-        ) : (
-          <p className="text-sm text-slate-500">No price in {currency}</p>
-        )}
+        ) : null}
       </div>
 
       <div className="mt-4">

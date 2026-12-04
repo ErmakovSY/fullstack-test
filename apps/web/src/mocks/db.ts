@@ -128,6 +128,9 @@ export class MockDb {
   private storage: Storage | undefined;
   private sequence = 100_000;
   readonly options: Required<MockDbOptions>;
+  /** Reasons for the next refunds to fail permanently (payment-sim's failNextRefunds). */
+  private refundFailures: string[] = [];
+  private readonly defaultOutcomeDelayMs: number;
 
   constructor(options: MockDbOptions = {}) {
     this.options = {
@@ -136,10 +139,13 @@ export class MockDb {
       checkoutOrigin:
         options.checkoutOrigin ?? globalThis.location?.origin ?? 'http://localhost:5173',
     };
+    this.defaultOutcomeDelayMs = this.options.outcomeDelayMs;
     this.reset();
   }
 
   reset(): void {
+    this.refundFailures = [];
+    this.setOutcomeDelay(this.defaultOutcomeDelayMs);
     this.customers = seedCustomers();
     this.products = seedProducts();
     this.orders.clear();
@@ -195,6 +201,16 @@ export class MockDb {
 
   product(id: string): MockProduct | undefined {
     return this.products.find((p) => p.id === id);
+  }
+
+  /** Makes the next `count` refunds fail permanently with `reason`. */
+  failNextRefunds(count: number, reason = 'refund_declined_by_bank'): void {
+    this.refundFailures.push(...Array.from({ length: count }, () => reason));
+  }
+
+  /** Delay before simulated checkout and refund results (tests shorten it). */
+  setOutcomeDelay(ms: number): void {
+    (this.options as { outcomeDelayMs: number }).outcomeDelayMs = ms;
   }
 
   /** Changes a price (to provoke PRICE_CHANGED). */
@@ -621,10 +637,22 @@ export class MockDb {
       stored.refundDueAt = undefined;
       const { order } = stored;
       if (order.paymentStatus === 'refund_pending' && order.refund?.status === 'pending') {
-        order.refund = { ...order.refund, status: 'succeeded', processedAt: iso(this.now()) };
-        this.setStatus(stored, 'refunded');
-        this.releaseStock(order, true);
-        this.releaseCoupon(stored);
+        const failure = this.refundFailures.shift();
+        if (failure) {
+          // Permanent failure, like the API: back to paid with the reason; asking again is allowed.
+          order.refund = {
+            ...order.refund,
+            status: 'failed',
+            failureReason: failure,
+            processedAt: iso(this.now()),
+          };
+          this.setStatus(stored, 'paid');
+        } else {
+          order.refund = { ...order.refund, status: 'succeeded', processedAt: iso(this.now()) };
+          this.setStatus(stored, 'refunded');
+          this.releaseStock(order, true);
+          this.releaseCoupon(stored);
+        }
       }
     }
   }
