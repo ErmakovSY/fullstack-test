@@ -36,6 +36,8 @@ const STACK = [
 
 function e2eEnv() {
   const env = { ...process.env };
+  // The Playwright scenario uses the fixture customers (compose migrate service).
+  env.SEED_FIXTURES = '1';
   env.E2E_BASE_URL ??= `http://localhost:${env.WEB_PORT ?? '5173'}`;
   env.E2E_API_URL ??= `http://localhost:${env.API_PORT ?? '3000'}`;
   env.E2E_PAYMENT_SIM_URL ??= `http://localhost:${env.PAYMENT_SIM_PORT ?? '4001'}`;
