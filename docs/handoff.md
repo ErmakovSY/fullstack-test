@@ -5,6 +5,45 @@ Newest entries first. A change in another agent's area is requested here; the ow
 
 ---
 
+## B3 — simulators and provider adapters (Backend, 2026-12-04)
+
+**payment-sim** (`apps/payment-sim`, port 4001; state in SQLite under `PAYMENT_SIM_DATA_DIR`):
+
+- Provider API (Bearer API key; POSTs honour `Idempotency-Key`, same key + different body = 409):
+  `POST /v1/payment_intents` (`amount` ≥ 1, `currency`, `expires_at` unix seconds, `metadata`,
+  `return_url`) → intent with `checkout_url`; `GET /v1/payment_intents/:id`;
+  `POST /v1/payment_intents/:id/cancel` (409 when succeeded or processing); `POST /v1/refunds`
+  (`pending`, result by webhook; 400 unpaid, 409 already refunded); `GET /v1/refunds/:id`.
+- Hosted checkout `GET /checkout/:id?card=success|declined` (preselects the card), test cards
+  4242 4242 4242 4242 success, 4000 0000 0000 0002 declined, 4000 0000 0000 9995 insufficient
+  funds, 4000 0000 0000 3220 3-D Secure step, 4000 0000 0000 0077 slow (processing, then succeeds
+  after `PAYMENT_SIM_SLOW_CARD_MS`, default 8 s). Refuses payment after `expires_at`. Redirects to
+  `return_url?payment_intent=…&redirect_status=…`. A JSON POST to `/checkout/:id/pay` with
+  `{ "card": "<number>" }` does the same without a browser (tests).
+- Webhooks to the account's URL with `Fena-Signature: t=…,v1=<HMAC-SHA256 of "t.body">`, retried
+  with exponential backoff (`PAYMENT_SIM_WEBHOOK_RETRY_BASE_MS`, 8 attempts).
+- Admin (test control, scoped to the Bearer key): `POST /_sim/accounts` `{ apiKey, webhookUrl,
+webhookSecret? }`, `POST /_sim/reset`, `GET|POST /_sim/faults` (`latencyMs`,
+  `failNext {count,status}`, `timeoutNext {count,hangMs}`, `webhooks {dropNext, delayMs, duplicate,
+reorderWindowMs}`, `failNextRefunds`, `slowCardMs`), `GET /_sim/events`,
+  `POST /_sim/events/:id/redeliver`, `POST /_sim/tick`.
+- Dev account at start-up from `PAYMENT_SIM_DEV_*` (compose) or, on the host, from
+  `PAYMENT_PROVIDER_API_KEY` / `PAYMENT_WEBHOOK_SECRET` with webhooks to
+  `http://localhost:${API_PORT}/webhooks/payments`.
+
+**email-sim** (`apps/email-sim`, port 4002): `POST /v1/messages` (Bearer, `Idempotency-Key`
+returns the first message) → 202 `{ id, status: 'accepted' }`; faults `failNext {count, status
+429|5xx, retryAfterSeconds}`, `timeoutNext`, `bounce [addresses]` (and any `@bounce.test`
+address) → 422 `hard_bounce`; `GET /_sim/messages[?to=]`, `POST /_sim/reset`, `GET|POST
+/_sim/faults`, `POST /_sim/accounts`. Inbox UI at `http://localhost:4002/inbox`.
+
+**Adapters:** `apps/api/src/providers/payment-provider.ts` (5 s timeout, retries only
+idempotent calls with the same key, errors classified transient/permanent),
+`apps/api/src/providers/webhook-signature.ts` (constant-time, 300 s tolerance),
+`apps/worker/src/providers/email-provider.ts` (classifies 429/5xx/timeouts as transient, other
+4xx as permanent; the job retries). Contract tests: `apps/api/test/payment-provider.int.test.ts`,
+`apps/worker/test/email-provider.int.test.ts`. No compose or env changes needed.
+
 ## B2 — database, migrations, seed (Backend, 2026-12-04)
 
 - Drizzle schema `apps/api/src/db/schema.ts`; SQL migrations in `infra/db/migrations`
