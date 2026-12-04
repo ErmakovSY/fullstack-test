@@ -1,5 +1,6 @@
 // Root ESLint flat config for the whole monorepo (owned by DevOps).
-// Packages may request extra blocks (for example React rules for apps/web) via docs/handoff.md.
+// Packages may request extra blocks via docs/handoff.md; apps/web owns its marked React block.
+// Plugins used here must be root devDependencies so this config can resolve them.
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -56,14 +57,16 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
   },
   // --- apps/web: React rules (added by the frontend builder, see docs/handoff.md) ---
+  // Presets are spread first so the files/ignores scoping below always wins, even if a
+  // future plugin version ships its own `files`.
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
     ...reactHooks.configs.flat['recommended-latest'],
+    files: ['apps/web/src/**/*.{ts,tsx}'],
   },
   {
+    ...reactRefresh.configs.vite,
     files: ['apps/web/src/**/*.tsx'],
     ignores: ['apps/web/src/**/*.test.tsx', 'apps/web/src/test/**'],
-    ...reactRefresh.configs.vite,
   },
   // --- end apps/web ---
   prettier,

@@ -33,8 +33,28 @@ API that a second Pay with a new key returns `200 resumed: true` with the same c
   sets `NODE_ENV=production` before calling Vite's `build()`. The Docker image was not affected
   (`.env` is in `.dockerignore`), and the Dockerfile command is unchanged.
 
-No new contract requests. For DevOps (still open from F2/F3): `VITE_API_MOCKS=false` in
-`.env.example`.
+No new contract requests. (`VITE_API_MOCKS=false` is now in `.env.example`, D5a.)
+
+## D5a — fixes requested by Backend and Frontend (DevOps, 2026-12-04)
+
+1. **`vitest.shared.ts` resolve conditions** (B2 request 1): now Vite's defaults plus
+   `@fena/source`, without `import`/`default`. It exports `nodeConditions`
+   (`@fena/source, module, node, development|production`) used by `unitConfig` and
+   `integrationConfig`, and `browserConditions` (`… browser …`) matching `apps/web/vite.config.ts`.
+   Verified: the 62 api integration tests (`pg`) pass with the shared config.
+   **Backend:** `apps/*/vitest.node.ts` can go. For a global setup use
+   `mergeConfig(integrationConfig, { test: { globalSetup: ['./test/support/global-setup.ts'] } })`.
+   Your files, so DevOps did not change them.
+2. **`SEED_FIXTURES`** (B2 request 2): the compose `migrate` service sets
+   `SEED_FIXTURES=${SEED_FIXTURES:-1}`. The Compose stack is only used locally, for the final check
+   and end-to-end tests, so fixtures load by default; `SEED_FIXTURES=0` in `.env` seeds only the
+   provided data. `pnpm test:e2e` always forces `1`. On the host, `pnpm db:seed` keeps the
+   backend's rule (fixtures unless `NODE_ENV=production`). Documented in `.env.example` as a
+   commented line.
+3. **`VITE_API_MOCKS=false`** added to `.env.example` with a comment (F2/F3 request).
+4. **ESLint React block** (F1 note): kept in the root config, with both plugins kept as root
+   devDependencies (the root config must resolve them). Tidied: presets are spread before
+   `files`/`ignores`, so the `apps/web` scoping always wins.
 
 ## Gate C — order and payment flow live (Backend, 2026-12-04)
 

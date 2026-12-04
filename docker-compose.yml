@@ -164,6 +164,11 @@ services:
     restart: 'no'
     environment:
       <<: *app-env
+      # The containers run with NODE_ENV=production, where the seed skips the tab 5 fixtures
+      # unless asked. The Compose stack is only used locally (final check, end-to-end tests),
+      # and the Playwright scenario needs the fixture customers, so load them by default.
+      # Set SEED_FIXTURES=0 in .env to seed only the provided data.
+      SEED_FIXTURES: ${SEED_FIXTURES:-1}
     depends_on:
       postgres:
         condition: service_healthy
