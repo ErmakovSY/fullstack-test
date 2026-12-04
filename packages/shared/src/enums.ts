@@ -90,3 +90,20 @@ export type StockLevel = z.infer<typeof StockLevelSchema>;
 export const TEST_CARD_SHORTCUTS = ['success', 'declined'] as const;
 export const TestCardShortcutSchema = z.enum(TEST_CARD_SHORTCUTS).meta({ id: 'TestCardShortcut' });
 export type TestCardShortcut = z.infer<typeof TestCardShortcutSchema>;
+
+/**
+ * Known `failureReason` values of a failed payment attempt (provider decline codes plus our own).
+ * The field stays a free string: a real provider may add codes, so the UI needs a fallback.
+ */
+export const PAYMENT_FAILURE_REASONS = [
+  'card_declined',
+  'insufficient_funds',
+  'authentication_failed',
+  'expired',
+  'provider_error',
+] as const;
+export type PaymentFailureReason = (typeof PAYMENT_FAILURE_REASONS)[number];
+
+/** Known `failureReason` values of a permanently failed refund. Free string, as above. */
+export const REFUND_FAILURE_REASONS = ['refund_declined_by_bank', 'provider_error'] as const;
+export type RefundFailureReason = (typeof REFUND_FAILURE_REASONS)[number];
