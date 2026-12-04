@@ -5,6 +5,39 @@ and what was corrected. Each agent adds entries as it goes. Newest entries first
 
 ---
 
+## Frontend builder — F2 and F3: screens on mocks
+
+**Representative prompt.** "Gate B is published. Replace the provisional types with
+`@fena/shared`, build MSW handlers from the endpoint registry so mocks cannot drift, and build
+the start, products, cart/review, orders list and order detail screens: coupon reasons from the
+preview, PRICE_CHANGED re-review, actions per state, polling and an expiry countdown. Test the
+important behaviours."
+
+**What the AI did.**
+
+- Read MSW 3's package before using it (new `msw/vite` plugin and `virtual:msw` network API,
+  `onUnhandledFrame` instead of `onUnhandledRequest`), instead of writing MSW 2 code from memory.
+- Generated the handlers from `endpoints`: request validation and response parsing with the
+  contract schemas, so a mock that drifts fails the test that uses it.
+- Priced mock baskets with the real `@fena/domain` functions instead of re-implementing VAT,
+  coupon allocation and stock rules in the mocks.
+- Made the idempotency key depend on the request body, so a retry reuses it and a resubmission
+  after PRICE_CHANGED (new `expectedTotal`) automatically gets a new one.
+- Checked the screens in a headless browser at phone and desktop widths, on the mocks, through
+  the decline, retry, pay and refund flow.
+
+**Corrections made during the step.**
+
+- A test found that after a failed Pay (`ORDER_EXPIRED`) the refetched order removed the actions
+  box together with the error explaining why; the error now stays visible.
+- The browser check showed the Pay button below all the lines on phones; the layout now puts
+  status and payment first on small screens.
+- Paying redirected with a full page load, which wiped the in-memory mock backend. The mocks now
+  resolve simulated webhooks lazily on read (no timers) and persist in `sessionStorage` in the
+  browser.
+- One expected total in a test was miscalculated by hand (the coupon only applied to the
+  electronics line); the code was right and the test was corrected.
+
 ## Backend builder — B1: contracts and domain logic
 
 **Representative prompt.** "Step B1 per tab 6: Zod schemas and types for every endpoint in tab 4

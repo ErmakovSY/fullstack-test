@@ -1,42 +1,73 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { EmailSchema } from '@fena/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { useApiClient } from '../api/apiClientContext';
+import { hasErrorCode, toUserMessage } from '../api/errors';
+import { ordersApi } from '../api/ordersApi';
 import { routePaths } from '../app/routePaths';
+import { useCartStore } from '../cart/useCart';
 import { type StartLocationState } from '../components/RequireCustomer';
+import { Alert } from '../components/ui/Alert';
+import { buttonPrimary, fieldLabel } from '../components/ui/styles';
 import { useSession, useSessionStore } from '../session/useSession';
 
 /**
- * Start screen: the customer enters an email. F1 keeps it in the session store; F2 adds the
- * POST /customers/lookup check (unknown email, currency, delivery country, coupons).
+ * Start screen: the customer enters an email, POST /customers/lookup checks it (exact match,
+ * letter case matters) and returns the profile, currency, default delivery country and coupons,
+ * which are kept in the session store. The email never goes into a URL.
  */
 export function StartPage() {
   const session = useSession();
   const sessionStore = useSessionStore();
+  const cartStore = useCartStore();
   const queryClient = useQueryClient();
+  const client = useApiClient();
   const navigate = useNavigate();
   const location = useLocation();
   const inputId = useId();
   const [email, setEmail] = useState(session?.email ?? '');
-  const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const from = (location.state as StartLocationState | null)?.from;
 
+  const lookup = useMutation({
+    mutationFn: (value: string) => ordersApi.lookupCustomer(client, { email: value }),
+    onSuccess: (result, value) => {
+      if (session?.email !== value) {
+        // A different customer: drop the previous customer's cart and cached data.
+        queryClient.clear();
+        cartStore.reset();
+      }
+      sessionStore.setSession({ email: value, customer: result });
+      void navigate(from && from !== routePaths.start ? from : routePaths.products, {
+        replace: true,
+      });
+    },
+  });
+
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // Emails match exactly, including letter case (tab 2, 4.1): trim only, never lower-case.
-    const value = email.trim();
-    if (!value) {
-      setError('Please enter your email address.');
+    // Never trimmed or lower-cased: the API matches the email exactly (tab 2, 4.1).
+    if (!email) {
+      setFormError('Please enter your email address.');
       return;
     }
-    if (session?.email !== value) {
-      queryClient.clear();
-      sessionStore.setSession({ email: value, customer: null });
+    if (!EmailSchema.safeParse(email).success) {
+      setFormError('Please enter a valid email address, without spaces.');
+      return;
     }
-    void navigate(from && from !== routePaths.start ? from : routePaths.products, {
-      replace: true,
-    });
+    setFormError(null);
+    lookup.mutate(email);
   }
+
+  const lookupError = lookup.error
+    ? hasErrorCode(lookup.error, 'CUSTOMER_NOT_FOUND')
+      ? 'No customer has this email address. It must match exactly, including capital letters.'
+      : toUserMessage(lookup.error)
+    : null;
+  const errorText = formError ?? lookupError;
+  const errorId = `${inputId}-error`;
 
   return (
     <div className="mx-auto max-w-md pt-6 sm:pt-12">
@@ -46,7 +77,7 @@ export function StartPage() {
       </p>
       <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
         <div>
-          <label htmlFor={inputId} className="block text-sm font-medium text-slate-700">
+          <label htmlFor={inputId} className={fieldLabel}>
             Email address
           </label>
           <input
@@ -60,23 +91,21 @@ export function StartPage() {
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
-              setError(null);
+              setFormError(null);
+              lookup.reset();
             }}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${inputId}-error` : undefined}
+            aria-invalid={errorText ? true : undefined}
+            aria-describedby={errorText ? errorId : undefined}
             className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
           />
-          {error && (
-            <p id={`${inputId}-error`} role="alert" className="mt-1 text-sm text-red-600">
-              {error}
-            </p>
-          )}
         </div>
-        <button
-          type="submit"
-          className="w-full rounded-md bg-indigo-600 px-4 py-2.5 text-base font-medium text-white shadow-sm hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-300 focus-visible:outline-none"
-        >
-          Continue
+        {errorText && (
+          <div id={errorId}>
+            <Alert tone="danger">{errorText}</Alert>
+          </div>
+        )}
+        <button type="submit" className={`${buttonPrimary} w-full`} disabled={lookup.isPending}>
+          {lookup.isPending ? 'Checking…' : 'Continue'}
         </button>
       </form>
     </div>
