@@ -5,6 +5,34 @@ Newest entries first. A change in another agent's area is requested here; the ow
 
 ---
 
+## D6 — clean-clone check, README and docs (DevOps, 2026-12-05)
+
+**Clean-clone check** (fresh clone of `dev` at `2a4a710`, README only, no-Docker mode on native
+Postgres/Redis, fresh database): install, migrate, seed (11 customers, 21 coupons, 21 products,
+4 VAT rates), simulators, api, worker and web all healthy; `pnpm test` (274 tests),
+`TEST_INFRA=external pnpm test:integration` (63 api + 26 worker) and `TEST_INFRA=external pnpm
+test:e2e` (4 Playwright tests) pass. Gaps found and fixed in the README: the no-Docker path did
+not mention `pnpm dev:sims` or the one-time Playwright browser install. Environment note: this
+workspace cannot download Playwright's Chromium, so e2e ran with `E2E_BROWSER_CHANNEL=chrome`.
+
+**Not verified here (no Docker daemon):** `pnpm stack:up`, `pnpm infra:up`, the Compose modes of
+`pnpm test:integration` / `pnpm test:e2e`, the image builds, and the CI jobs on GitHub. They need a
+run on Windows with Docker Desktop (and `RUN_E2E=true` for the CI e2e job).
+
+**Docs:** README rewritten (setup with Docker, development mode, no-Docker mode, demo walkthrough,
+tests on Windows, seed data); new `docs/architecture.md` (Mermaid version of tab 3's diagram),
+`docs/decisions.md` (decisions, assumptions, limitations) and `docs/production-readiness.md`; a
+summary at the top of `docs/ai-usage.md`.
+
+**Config tidy:** `.env.example` lists the optional API and worker settings as commented defaults;
+`PAYMENT_PROVIDER_PUBLIC_URL` is only read by Compose (payment-sim's public URL), so it was
+removed from the api/worker container environment. (The Gate A table below still lists it for
+api and worker; this entry supersedes that row.)
+
+**Gaps for other areas (not fixed):** the request id is not carried into queued jobs and provider
+calls (backend; listed in production readiness); `pnpm db:migrate` prints "database is up to date"
+also after applying migrations to an empty database (backend, cosmetic).
+
 ## F5 — refunds, end-to-end tests, responsive check (Frontend, 2026-12-04)
 
 - **Refund (web):** confirm step → `POST /orders/:id/refund` with one `Idempotency-Key` per

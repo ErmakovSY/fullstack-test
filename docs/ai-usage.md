@@ -1,7 +1,43 @@
 # AI usage
 
-How AI assistants were used to build this project: representative prompts, what was accepted,
-and what was corrected. Each agent adds entries as it goes. Newest entries first.
+## Summary
+
+AI (Claude) was used for the whole project, with a human product owner making the decisions and
+reviewing the results.
+
+1. **Planning in a shared document.** The brief was expanded with AI into a planning document:
+   an analysis of the brief, edge cases, the tech stack and architecture, per-module details, the
+   test strategy and an implementation plan. The product owner answered the open questions there
+   (exact email match, single-use coupons, refunds release the coupon, 99 units per line, and
+   so on); each answer is marked as a decision and is the specification.
+2. **Three role agents with gates.** A DevOps architect, a backend builder and a frontend builder
+   worked in parallel on their own branches and paths, merging into `dev` themselves. They waited
+   only at four gates (infrastructure ready, contracts published, order and payment flow live,
+   backend complete) and coordinated through `docs/handoff.md`, where requests to another agent's
+   area were written and answered.
+3. **Review steps.** Every step ended with lint, typecheck and tests passing on the merged
+   result; agents smoke-tested what they built against the real stack, and a clean clone was set
+   up from the README alone at the end. A coordinator reviewed each hand-over and sent follow-up
+   requests.
+
+Representative examples (details in the entries below):
+
+- **A test caught a rounding trap before it shipped.** Rounding the coupon discount per line was
+  rejected with a worked example (3 × 105 at 10% gives 33 per line but 32 for the order); the
+  discount is rounded once and allocated by largest remainder, and a unit test keeps the example.
+- **Cross-agent fix through the hand-over log.** The backend found that the shared Vitest config
+  made `pg` load an ESM build under test ("Class extends value [object Module]"), used a local
+  workaround and wrote a request in `handoff.md`; the DevOps agent fixed the shared config and
+  verified it with the 62 API integration tests.
+- **Verifying instead of trusting.** Agents checked package versions in the registry rather than
+  from memory (TypeScript was pinned to 5.9 because the latest major is not supported by
+  typescript-eslint), and a smoke run showed a job retrying a permanent provider 404 eight times,
+  which led to treating permanent provider errors as final.
+
+## Entries per step
+
+Representative prompts, what was accepted, and what was corrected. Each agent added entries as it
+went. Newest entries first.
 
 ---
 
