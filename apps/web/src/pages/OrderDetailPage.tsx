@@ -12,6 +12,7 @@ import { CHECKOUT_RETURN_POLL_MS, ORDER_POLL_MS, shouldPoll } from '../app/timin
 import { OrderLines } from '../components/order/OrderLines';
 import { TotalsSummary } from '../components/order/TotalsSummary';
 import { Alert } from '../components/ui/Alert';
+import { ErrorAlert, RetryButton } from '../components/ui/ErrorActions';
 import { StatusBadges } from '../components/ui/Badge';
 import { LoadingBlock } from '../components/ui/Spinner';
 import { buttonDanger, buttonPrimary, buttonSecondary, card } from '../components/ui/styles';
@@ -77,15 +78,7 @@ export function OrderDetailPage() {
             tone={notFound ? 'warning' : 'danger'}
             title={notFound ? 'Order not found' : 'The order could not be loaded'}
             action={
-              !notFound && (
-                <button
-                  type="button"
-                  className={buttonSecondary}
-                  onClick={() => void query.refetch()}
-                >
-                  Try again
-                </button>
-              )
+              !notFound && <RetryButton error={query.error} onRetry={() => void query.refetch()} />
             }
           >
             {notFound
@@ -342,7 +335,7 @@ function OrderActions({ order, onStale }: { order: Order; onStale: () => void })
     return (
       <div className="space-y-3">
         {/* Keep the reason visible when a failed action refreshed the order into this state. */}
-        {error && <Alert tone="danger">{toUserMessage(error)}</Alert>}
+        {error && <ErrorAlert error={error} />}
         <div className={`${card} p-4 text-sm text-slate-600`} data-testid="no-actions">
           {order.paymentStatus === 'refund_pending'
             ? 'No actions available while the refund is processing.'
@@ -426,7 +419,7 @@ function OrderActions({ order, onStale }: { order: Order; onStale: () => void })
         </div>
       )}
 
-      {error && <Alert tone="danger">{toUserMessage(error)}</Alert>}
+      {error && <ErrorAlert error={error} />}
     </div>
   );
 }

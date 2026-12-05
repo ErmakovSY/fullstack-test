@@ -1,9 +1,9 @@
+import { type Currency } from '@fena/shared';
 import {
-  type Coupon,
-  type CouponApplication,
-  type CouponOption,
-  type Currency,
-} from '@fena/shared';
+  type ClientCoupon as Coupon,
+  type ClientCouponApplication as CouponApplication,
+  type ClientCouponOption as CouponOption,
+} from '../../api/contract';
 import { couponReasonMessage } from '../../format/labels';
 import { formatMoney, formatPercentage } from '../../format/money';
 

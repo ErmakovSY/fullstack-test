@@ -10,6 +10,7 @@ import { cartItemCount } from '../cart/cartStore';
 import { useCart, useCartStore } from '../cart/useCart';
 import { PageHeader } from '../components/PageHeader';
 import { Alert } from '../components/ui/Alert';
+import { RetryButton } from '../components/ui/ErrorActions';
 import { Badge } from '../components/ui/Badge';
 import { DeliveryCountrySelect } from '../components/ui/DeliveryCountrySelect';
 import { QuantityStepper } from '../components/ui/QuantityStepper';
@@ -72,15 +73,7 @@ export function ProductsPage() {
         <Alert
           tone="danger"
           title="Products could not be loaded"
-          action={
-            <button
-              type="button"
-              className={buttonSecondary}
-              onClick={() => void products.refetch()}
-            >
-              Try again
-            </button>
-          }
+          action={<RetryButton error={products.error} onRetry={() => void products.refetch()} />}
         >
           {toUserMessage(products.error)}
         </Alert>

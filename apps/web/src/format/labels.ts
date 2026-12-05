@@ -1,7 +1,6 @@
 import {
   type Country,
   type Coupon,
-  type CouponReasonCode,
   type Currency,
   type OrderStatus,
   PAYMENT_FAILURE_REASONS,
@@ -15,6 +14,7 @@ import {
   type RefundStatus,
   type StockLevel,
 } from '@fena/shared';
+import { type CouponReason, UNKNOWN_COUPON_REASON } from '../api/contract';
 import { formatMoney } from './money';
 
 export const COUNTRY_NAMES: Record<Country, string> = {
@@ -87,9 +87,12 @@ export function productUnavailableMessage(
   return reason === 'NO_PRICE_IN_CURRENCY' ? `Not sold in ${currency}` : 'Out of stock';
 }
 
-/** Why a coupon cannot be used. `coupon` and `currency` add figures (minimum spend). */
+/**
+ * Why a coupon cannot be used. `coupon` and `currency` add figures (minimum spend). A code newer
+ * than this bundle (UNKNOWN_COUPON_REASON) gets a generic sentence.
+ */
 export function couponReasonMessage(
-  reason: CouponReasonCode,
+  reason: CouponReason,
   coupon?: Pick<Coupon, 'category' | 'minSubtotalMinor'>,
   currency?: Currency,
 ): string {
@@ -114,6 +117,8 @@ export function couponReasonMessage(
       return coupon?.minSubtotalMinor !== null && coupon?.minSubtotalMinor !== undefined && currency
         ? `Needs at least ${formatMoney(coupon.minSubtotalMinor, currency)} of eligible items (before VAT).`
         : 'Your eligible items do not reach the minimum spend for this coupon.';
+    case UNKNOWN_COUPON_REASON:
+      return 'This coupon cannot be used right now.';
   }
 }
 

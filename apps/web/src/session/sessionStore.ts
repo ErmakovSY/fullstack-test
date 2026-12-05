@@ -3,9 +3,14 @@
  * (profile, currency, default delivery country, coupons).
  *
  * Kept in sessionStorage and never in a URL, so personal data does not end up in browser
- * history, logs or caches (tab 4, sections 12 and 14).
+ * history, logs or caches (tab 4, sections 12 and 14). The stored lookup is read with the same
+ * lenient schema as the API answer (../api/contract), so a session saved with a newer coupon reason
+ * code still loads.
  */
-import { CustomerLookupResponseSchema, type CustomerLookupResponse } from '@fena/shared';
+import {
+  ClientCustomerLookupResponseSchema as CustomerLookupResponseSchema,
+  type ClientCustomerLookupResponse as CustomerLookupResponse,
+} from '../api/contract';
 import { createStorageStore, defaultSessionStorage } from '../lib/storageStore';
 
 export interface Session {

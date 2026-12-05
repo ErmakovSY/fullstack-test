@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useApiClient } from '../api/apiClientContext';
-import { hasErrorCode, isApiError, toUserMessage } from '../api/errors';
+import { hasErrorCode, isApiError, isInvalidResponse, toUserMessage } from '../api/errors';
 import { useIdempotencyKey } from '../api/idempotency';
 import { ordersApi } from '../api/ordersApi';
 import { queryKeys } from '../app/queryKeys';
@@ -15,6 +15,7 @@ import { OrderLines } from '../components/order/OrderLines';
 import { TotalsSummary } from '../components/order/TotalsSummary';
 import { PageHeader } from '../components/PageHeader';
 import { Alert } from '../components/ui/Alert';
+import { ErrorAlert, ReloadPageButton } from '../components/ui/ErrorActions';
 import { DeliveryCountrySelect } from '../components/ui/DeliveryCountrySelect';
 import { QuantityStepper } from '../components/ui/QuantityStepper';
 import { LoadingBlock, Spinner } from '../components/ui/Spinner';
@@ -162,7 +163,11 @@ export function CartPage() {
             {preview.isPending && <LoadingBlock label="Calculating" />}
             {preview.isError && !data && (
               <div className="py-4">
-                <Alert tone="danger" title="Your cart could not be priced">
+                <Alert
+                  tone="danger"
+                  title="Your cart could not be priced"
+                  action={isInvalidResponse(preview.error) && <ReloadPageButton />}
+                >
                   {toUserMessage(preview.error)}
                 </Alert>
                 {unpurchasable && (
@@ -267,7 +272,7 @@ export function CartPage() {
             </p>
           )}
 
-          {createError && <Alert tone="danger">{toUserMessage(createError)}</Alert>}
+          {createError && <ErrorAlert error={createError} />}
 
           <button
             type="button"

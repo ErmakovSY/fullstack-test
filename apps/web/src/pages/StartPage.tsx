@@ -3,12 +3,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useApiClient } from '../api/apiClientContext';
-import { hasErrorCode, toUserMessage } from '../api/errors';
+import { hasErrorCode, isInvalidResponse, toUserMessage } from '../api/errors';
 import { ordersApi } from '../api/ordersApi';
 import { routePaths } from '../app/routePaths';
 import { useCartStore } from '../cart/useCart';
 import { type StartLocationState } from '../components/RequireCustomer';
 import { Alert } from '../components/ui/Alert';
+import { ReloadPageButton } from '../components/ui/ErrorActions';
 import { buttonPrimary, fieldLabel } from '../components/ui/styles';
 import { useSession, useSessionStore } from '../session/useSession';
 
@@ -101,7 +102,12 @@ export function StartPage() {
         </div>
         {errorText && (
           <div id={errorId}>
-            <Alert tone="danger">{errorText}</Alert>
+            <Alert
+              tone="danger"
+              action={!formError && isInvalidResponse(lookup.error) && <ReloadPageButton />}
+            >
+              {errorText}
+            </Alert>
           </div>
         )}
         <button type="submit" className={`${buttonPrimary} w-full`} disabled={lookup.isPending}>

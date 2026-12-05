@@ -30,7 +30,9 @@ const CLIENT_MESSAGES: Record<ClientErrorCode, string> = {
   NETWORK_ERROR: 'We could not reach the server. Check your connection and try again.',
   TIMEOUT: 'The server took too long to answer. Please try again.',
   NO_SESSION: 'Please enter your email address first.',
-  INVALID_RESPONSE: 'The server sent an unexpected answer. Please try again.',
+  // Usually a new version of the app was deployed while this page was open.
+  INVALID_RESPONSE:
+    'Something went wrong. Please reload the page: a new version of the app may be available.',
 };
 
 /** One message per API error code: adding a code to @fena/shared fails the typecheck here. */
@@ -142,6 +144,14 @@ export class ApiError extends Error {
 
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
+}
+
+/**
+ * True when the API answered but the body did not match the contract this bundle knows. A retry
+ * gives the same answer; reloading the page loads the matching bundle.
+ */
+export function isInvalidResponse(error: unknown): error is ApiError {
+  return isApiError(error) && error.code === CLIENT_ERROR_CODES.invalidResponse;
 }
 
 /** True when `error` is an ApiError with one of the given codes. */

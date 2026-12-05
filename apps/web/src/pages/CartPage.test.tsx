@@ -1,6 +1,9 @@
+import { type OrderPreviewRequest } from '@fena/shared';
 import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { mockDb } from '../mocks/db';
+import { server } from '../test/server';
 import { ALICE, aliceSession, renderApp } from '../test/renderApp';
 
 const desk = { productId: 'prod-desk', quantity: 2 };
@@ -160,5 +163,42 @@ describe('CartPage', () => {
     });
     expect(await screen.findByText('Not enough stock for this quantity.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Place order/ })).toBeDisabled();
+  });
+
+  it('shows a generic message for coupon reason codes newer than this app', async () => {
+    const future = 'SOME_FUTURE_REASON';
+    // Lookup (stored session) and preview both carry a code this bundle does not know.
+    const session = aliceSession();
+    for (const coupon of session.customer?.coupons ?? []) {
+      if (coupon.code === 'OLD20') Object.assign(coupon, { unavailableReason: future });
+    }
+    server.use(
+      http.post('*/api/v1/orders/preview', async ({ request }) => {
+        const body = (await request.json()) as OrderPreviewRequest;
+        const preview = structuredClone(mockDb.preview(body.email, body));
+        for (const option of preview.couponOptions) {
+          if (!option.eligible) Object.assign(option, { reason: future });
+        }
+        if (preview.coupon?.status === 'rejected')
+          Object.assign(preview.coupon, { reason: future });
+        return HttpResponse.json(preview);
+      }),
+    );
+
+    renderApp({
+      path: '/cart',
+      session,
+      cart: { lines: [desk], couponCode: 'TECH20' },
+    });
+    expect(await screen.findByTestId('order-total')).toHaveTextContent('£240.00');
+    const generic = 'This coupon cannot be used right now.';
+    expect(await screen.findByTestId('coupon-reason-TECH20')).toHaveTextContent(generic);
+    expect(screen.getByTestId('coupon-reason-OLD20')).toHaveTextContent(generic);
+    expect(within(summary()).getByText('Coupon TECH20 cannot be used')).toBeInTheDocument();
+    expect(within(summary()).getByRole('alert')).toHaveTextContent(generic);
+    expect(screen.getByRole('button', { name: /Place order/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /OLD20/ })).toBeDisabled();
+    // The eligible coupons still work.
+    expect(screen.getByRole('radio', { name: /FURN10/ })).toBeEnabled();
   });
 });

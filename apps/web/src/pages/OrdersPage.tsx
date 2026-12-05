@@ -9,6 +9,7 @@ import { routePaths } from '../app/routePaths';
 import { ORDERS_PAGE_SIZE } from '../app/timing';
 import { PageHeader } from '../components/PageHeader';
 import { Alert } from '../components/ui/Alert';
+import { RetryButton } from '../components/ui/ErrorActions';
 import { StatusBadges } from '../components/ui/Badge';
 import { LoadingBlock } from '../components/ui/Spinner';
 import { buttonPrimary, buttonSecondary, card } from '../components/ui/styles';
@@ -38,11 +39,7 @@ export function OrdersPage() {
         <Alert
           tone="danger"
           title="Your orders could not be loaded"
-          action={
-            <button type="button" className={buttonSecondary} onClick={() => void orders.refetch()}>
-              Try again
-            </button>
-          }
+          action={<RetryButton error={orders.error} onRetry={() => void orders.refetch()} />}
         >
           {toUserMessage(orders.error)}
         </Alert>

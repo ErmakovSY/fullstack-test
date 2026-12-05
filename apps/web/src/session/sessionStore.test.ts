@@ -37,6 +37,21 @@ describe('createSessionStore', () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
+  it('restores a stored lookup whose coupon reason code is newer than this app', () => {
+    const coupons = exampleCustomerLookup.coupons.map((c) => ({
+      ...c,
+      unavailableReason: 'SOME_FUTURE_REASON',
+    }));
+    window.sessionStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({ email: 'a@b.c', customer: { ...exampleCustomerLookup, coupons } }),
+    );
+    const restored = createSessionStore(window.sessionStorage).getSnapshot();
+    expect(restored?.customer?.coupons.map((c) => c.unavailableReason)).toEqual(
+      coupons.map(() => 'UNKNOWN'),
+    );
+  });
+
   it('ignores corrupt stored data', () => {
     window.sessionStorage.setItem(SESSION_STORAGE_KEY, '{not json');
     expect(createSessionStore(window.sessionStorage).getSnapshot()).toBeNull();

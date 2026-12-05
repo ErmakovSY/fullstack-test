@@ -2,7 +2,8 @@
  * Typed calls for every endpoint the web app uses, built from the `endpoints` registry in
  * @fena/shared: paths, request types and response schemas come from the contract. Every success
  * response is parsed with its schema, so a contract drift surfaces as INVALID_RESPONSE instead of
- * a broken screen.
+ * a broken screen. Lookup and preview use the lenient schemas in ./contract, which accept coupon
+ * reason codes newer than this bundle.
  *
  * Headers per the contract:
  *   - X-Customer-Email: list orders, order detail, start payment, refund.
@@ -16,13 +17,13 @@ import {
   type CreateOrderRequest,
   type CustomerLookupRequest,
   type EndpointName,
-  type EndpointResponse,
   endpoints,
   type OrderPreviewRequest,
   type ProductListQuery,
   type StartPaymentRequest,
 } from '@fena/shared';
 import { type ApiClient, type RequestOptions } from './client';
+import { CLIENT_RESPONSE_SCHEMAS, type ClientResponse } from './contract';
 import { ApiError, CLIENT_ERROR_CODES } from './errors';
 
 interface SafeParser {
@@ -35,17 +36,23 @@ export function relativePath(name: EndpointName, params: Record<string, string> 
   return full.startsWith(API_PREFIX) ? full.slice(API_PREFIX.length) : full;
 }
 
+function responseSchemas(name: EndpointName): (SafeParser | null)[] {
+  if (Object.hasOwn(CLIENT_RESPONSE_SCHEMAS, name)) {
+    return [CLIENT_RESPONSE_SCHEMAS[name as keyof typeof CLIENT_RESPONSE_SCHEMAS]];
+  }
+  return Object.values(endpoints[name].responses as Record<number, SafeParser | null>);
+}
+
 /** Validates a success body against the endpoint's response schemas. */
 export function parseResponse<N extends EndpointName>(
   name: N,
   payload: unknown,
-): EndpointResponse<N> {
-  const schemas = Object.values(endpoints[name].responses as Record<number, SafeParser | null>);
+): ClientResponse<N> {
   let lastError: unknown;
-  for (const schema of schemas) {
+  for (const schema of responseSchemas(name)) {
     if (!schema) continue;
     const result = schema.safeParse(payload);
-    if (result.success) return result.data as EndpointResponse<N>;
+    if (result.success) return result.data as ClientResponse<N>;
     lastError = result.error;
   }
   console.error(`[api] ${name}: response does not match the contract`, lastError);
@@ -61,7 +68,7 @@ async function call<N extends EndpointName>(
   name: N,
   path: string,
   options: RequestOptions,
-): Promise<EndpointResponse<N>> {
+): Promise<ClientResponse<N>> {
   const payload = await client.request<unknown>(endpoints[name].method, path, options);
   return parseResponse(name, payload);
 }
