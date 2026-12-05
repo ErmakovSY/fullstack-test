@@ -1,5 +1,5 @@
 // Maps stored orders to the API shapes (Order, OrderSummary), with the last payment attempt, the
-// latest customer refund and the actions available in the current state.
+// latest customer and automatic refunds and the actions available in the current state.
 import { availableActions } from '@fena/domain';
 import {
   type Order,
@@ -53,7 +53,7 @@ export async function loadOrderRow(exec: Executor, orderId: string): Promise<Ord
 }
 
 export async function orderView(exec: Executor, order: OrderRow, now: Date): Promise<Order> {
-  const [lines, [attempt], [refund]] = await Promise.all([
+  const [lines, [attempt], [refund], [automaticRefund]] = await Promise.all([
     exec
       .select()
       .from(orderLines)
@@ -69,6 +69,12 @@ export async function orderView(exec: Executor, order: OrderRow, now: Date): Pro
       .select()
       .from(refunds)
       .where(and(eq(refunds.orderId, order.id), eq(refunds.kind, 'customer')))
+      .orderBy(desc(refunds.createdAt))
+      .limit(1),
+    exec
+      .select()
+      .from(refunds)
+      .where(and(eq(refunds.orderId, order.id), eq(refunds.kind, 'automatic')))
       .orderBy(desc(refunds.createdAt))
       .limit(1),
   ]);
@@ -112,6 +118,7 @@ export async function orderView(exec: Executor, order: OrderRow, now: Date): Pro
     paidAt: order.paidAt?.toISOString() ?? null,
     lastPaymentAttempt: attempt ? attemptView(attempt) : null,
     refund: refund ? refundView(refund) : null,
+    automaticRefund: automaticRefund ? refundView(automaticRefund) : null,
     availableActions: actionsFor(order, now),
   };
 }

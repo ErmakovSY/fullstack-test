@@ -477,7 +477,8 @@ the compose health checks and `PAYMENT_WEBHOOK_URL` already use those paths).
 Key shapes: `Order` has `orderNumber` (`FO-100042`), `orderStatus` + `paymentStatus`, `lines`
 (`OrderLine` snapshots), `totals`, `coupon`, `createdAt`, `expiresAt`, `paidAt`,
 `lastPaymentAttempt` (status and `failureReason` such as `card_declined`), `refund` (latest
-customer refund with `failureReason`) and `availableActions` (`'pay' | 'refund'`, computed by the
+customer refund with `failureReason`), `automaticRefund` (latest refund of a late or duplicate
+payment) and `availableActions` (`'pay' | 'refund'`, computed by the
 API; an overdue order never offers `pay`). Money is always an integer `…Minor` field in the
 order's `currency`. Timestamps are ISO 8601 strings.
 

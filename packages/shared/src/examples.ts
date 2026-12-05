@@ -169,6 +169,7 @@ export const exampleOrder: Order = {
     updatedAt: '2026-12-04T10:01:20.000Z',
   },
   refund: null,
+  automaticRefund: null,
   availableActions: ['pay'],
 };
 

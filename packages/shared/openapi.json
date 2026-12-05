@@ -1825,6 +1825,16 @@
               }
             ]
           },
+          "automaticRefund": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refund"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "availableActions": {
             "type": "array",
             "items": {
@@ -1847,6 +1857,7 @@
           "paidAt",
           "lastPaymentAttempt",
           "refund",
+          "automaticRefund",
           "availableActions"
         ]
       },

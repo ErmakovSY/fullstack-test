@@ -231,6 +231,11 @@ export const OrderSchema = z
     lastPaymentAttempt: PaymentAttemptSchema.nullable(),
     /** Most recent customer refund (pending, succeeded or failed with a reason), or null. */
     refund: RefundSchema.nullable(),
+    /**
+     * Most recent automatic refund of a payment the order could not accept (it succeeded after
+     * the order expired, or the order was already paid), or null. Lets the UI explain the charge.
+     */
+    automaticRefund: RefundSchema.nullable(),
     availableActions: z.array(OrderActionSchema),
   })
   .meta({ id: 'Order' });

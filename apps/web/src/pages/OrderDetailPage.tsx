@@ -256,6 +256,37 @@ function OrderStatusPanel({
     );
   }
 
+  const automatic = order.automaticRefund;
+  if (automatic) {
+    // A payment the order could not accept: it arrived after expiry, or the order was already paid.
+    const amount = formatMoney(automatic.amountMinor, order.currency);
+    const why =
+      order.paymentStatus === 'expired'
+        ? 'Your payment arrived after the order expired'
+        : 'We received an extra payment for this order';
+    if (automatic.status === 'failed') {
+      items.push(
+        <Alert key="automatic-refund" tone="danger" title="Automatic refund failed">
+          {why}, but refunding it ({amount}) failed. {refundFailureMessage(automatic.failureReason)}{' '}
+          Please contact us so we can return it.
+        </Alert>,
+      );
+    } else if (automatic.status === 'succeeded') {
+      items.push(
+        <Alert key="automatic-refund" tone="info" title="Payment refunded">
+          {why}, so it was refunded automatically ({amount})
+          {automatic.processedAt ? ` on ${formatDateTime(automatic.processedAt)}` : ''}.
+        </Alert>,
+      );
+    } else {
+      items.push(
+        <Alert key="automatic-refund" tone="info" title="Refunding your payment">
+          {why}, so it is being refunded automatically ({amount}). This page updates automatically.
+        </Alert>,
+      );
+    }
+  }
+
   return items.length > 0 ? <div className="space-y-3">{items}</div> : null;
 }
 

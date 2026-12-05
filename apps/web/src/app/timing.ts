@@ -12,7 +12,20 @@ export const ORDER_POLL_MS = 3_000;
 /** Faster polling right after the customer returns from the hosted checkout. */
 export const CHECKOUT_RETURN_POLL_MS = 1_000;
 
-/** Pending (awaiting payment or expiry) and refund_pending orders change without the customer. */
-export function shouldPoll(order: Pick<Order, 'paymentStatus'> | undefined): boolean {
-  return order?.paymentStatus === 'pending' || order?.paymentStatus === 'refund_pending';
+/**
+ * Pending (awaiting payment or expiry) and refund_pending orders change without the customer.
+ * So does an expired order whose payment is still unsettled (it may succeed late and be refunded
+ * automatically) and any order with an automatic refund in progress.
+ */
+export function shouldPoll(
+  order:
+    | (Pick<Order, 'paymentStatus'> &
+        Partial<Pick<Order, 'lastPaymentAttempt' | 'automaticRefund'>>)
+    | undefined,
+): boolean {
+  if (!order) return false;
+  if (order.paymentStatus === 'pending' || order.paymentStatus === 'refund_pending') return true;
+  if (order.automaticRefund?.status === 'pending') return true;
+  const attempt = order.lastPaymentAttempt?.status;
+  return order.paymentStatus === 'expired' && (attempt === 'open' || attempt === 'processing');
 }

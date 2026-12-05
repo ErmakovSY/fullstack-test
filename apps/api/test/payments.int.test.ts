@@ -381,7 +381,11 @@ describe('paying on the hosted checkout', () => {
       VALUES (${order.id}, ${newKey('dup')}, 'pi_duplicate_test', 12000, 'canceled') RETURNING id`);
     const res = await signedWebhook(t, succeededEvent('pi_duplicate_test', second.id, order.id));
     expect(res.statusCode).toBe(200);
-    expect((await getOrder(t, order, FX.gb)).body.paymentStatus).toBe('paid');
+    expect((await getOrder(t, order, FX.gb)).body).toMatchObject({
+      paymentStatus: 'paid',
+      refund: null,
+      automaticRefund: { status: 'pending', amountMinor: 12_000 },
+    });
     expect(
       await one(
         sql`SELECT kind, status, amount FROM refunds WHERE payment_attempt_id = ${second.id}`,
@@ -471,6 +475,9 @@ describe('late payment', () => {
         paymentStatus: 'expired',
         orderStatus: 'cancelled',
         lastPaymentAttempt: { status: 'succeeded' },
+        refund: null,
+        // The customer sees why they were charged and refunded.
+        automaticRefund: { amountMinor: final.totals.totalMinor },
       });
       const stockRow = (
         await db2.execute(sql`SELECT in_stock, stock_reserved FROM products WHERE id = 'fx_chair'`)

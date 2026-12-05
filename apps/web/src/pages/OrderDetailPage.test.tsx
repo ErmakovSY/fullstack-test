@@ -199,6 +199,86 @@ describe('shouldPoll', () => {
     }
     expect(shouldPoll(undefined)).toBe(false);
   });
+
+  it('keeps polling while a late payment or its automatic refund is unsettled', () => {
+    const attempt = (status: 'processing' | 'succeeded') => ({
+      id: crypto.randomUUID(),
+      status,
+      amountMinor: 12_000,
+      failureReason: null,
+      createdAt: NOW(),
+      updatedAt: NOW(),
+    });
+    const refund = (status: 'pending' | 'succeeded') => ({
+      id: crypto.randomUUID(),
+      status,
+      amountMinor: 12_000,
+      failureReason: null,
+      createdAt: NOW(),
+      processedAt: null,
+    });
+    expect(
+      shouldPoll({ paymentStatus: 'expired', lastPaymentAttempt: attempt('processing') }),
+    ).toBe(true);
+    expect(
+      shouldPoll({
+        paymentStatus: 'expired',
+        lastPaymentAttempt: attempt('succeeded'),
+        automaticRefund: refund('pending'),
+      }),
+    ).toBe(true);
+    expect(
+      shouldPoll({
+        paymentStatus: 'expired',
+        lastPaymentAttempt: attempt('succeeded'),
+        automaticRefund: refund('succeeded'),
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('OrderDetailPage: automatic refunds', () => {
+  const automaticRefund = (status: 'pending' | 'succeeded' | 'failed') => ({
+    id: crypto.randomUUID(),
+    status,
+    amountMinor: 1_196,
+    failureReason: status === 'failed' ? 'expired_card' : null,
+    createdAt: NOW(),
+    processedAt: status === 'pending' ? null : NOW(),
+  });
+  const alertFor = (title: string) =>
+    screen.getByText(title).closest('[role="alert"], [role="status"]');
+
+  it('explains a late payment on an expired order that was refunded', async () => {
+    const order = seed('expired', { automaticRefund: automaticRefund('succeeded') });
+    await openOrder(order.id);
+    expect(screen.getByText('Cancelled', { selector: 'p' })).toBeInTheDocument();
+    expect(alertFor('Payment refunded')).toHaveTextContent(
+      /Your payment arrived after the order expired, so it was refunded automatically \(£11\.96\) on /,
+    );
+  });
+
+  it('says a late payment is being refunded while the refund is pending', async () => {
+    const order = seed('expired', { automaticRefund: automaticRefund('pending') });
+    await openOrder(order.id);
+    expect(alertFor('Refunding your payment')).toHaveTextContent(
+      'Your payment arrived after the order expired, so it is being refunded automatically (£11.96).',
+    );
+  });
+
+  it('explains an extra payment on a paid order and a failed automatic refund', async () => {
+    const order = seed('paid', { automaticRefund: automaticRefund('failed') });
+    await openOrder(order.id);
+    expect(alertFor('Automatic refund failed')).toHaveTextContent(
+      /We received an extra payment for this order, but refunding it \(£11\.96\) failed\./,
+    );
+  });
+
+  it('shows nothing extra without an automatic refund', async () => {
+    const order = seed('expired');
+    await openOrder(order.id);
+    expect(screen.queryByText(/refunded automatically/)).not.toBeInTheDocument();
+  });
 });
 
 describe('OrderDetailPage: payment against the real API rules (F4)', () => {

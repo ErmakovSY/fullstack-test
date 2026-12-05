@@ -246,6 +246,7 @@ export class MockDb {
       paidAt: null,
       lastPaymentAttempt: null,
       refund: null,
+      automaticRefund: null,
       ...patch,
     };
     order.orderStatus = orderStatusFor(order.paymentStatus);
@@ -506,6 +507,7 @@ export class MockDb {
       paidAt: zeroTotal ? iso(created) : null,
       lastPaymentAttempt: null,
       refund: null,
+      automaticRefund: null,
     };
     if (zeroTotal) this.deductStock(order);
     this.orders.set(order.id, { order, email: body.email, couponCode: requested });
