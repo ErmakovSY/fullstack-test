@@ -1206,10 +1206,11 @@
           "EXPIRED",
           "NOT_STARTED",
           "USAGE_LIMIT_REACHED",
+          "COUPON_RESERVED",
           "CATEGORY_MISMATCH",
           "MIN_SUBTOTAL_NOT_MET"
         ],
-        "description": "COUPON_NOT_FOUND: not this customer’s code. INVALID_COUPON: bad coupon data (discount outside 1–100%). EXPIRED: expired flag set or validUntil passed. NOT_STARTED: before validFrom. USAGE_LIMIT_REACHED: maxUses taken by reserved or redeemed orders. CATEGORY_MISMATCH: no line in the coupon category. MIN_SUBTOTAL_NOT_MET: eligible net subtotal below minSubtotalMinor."
+        "description": "COUPON_NOT_FOUND: not this customer’s code. INVALID_COUPON: bad coupon data (discount outside 1–100%). EXPIRED: expired flag set or validUntil passed. NOT_STARTED: before validFrom. USAGE_LIMIT_REACHED: every use (maxUses) redeemed by paid orders. COUPON_RESERVED: no use left, but at least one is only reserved by an open unpaid order and comes back if that order expires. CATEGORY_MISMATCH: no line in the coupon category. MIN_SUBTOTAL_NOT_MET: eligible net subtotal below minSubtotalMinor."
       },
       "ProductUnavailableReason": {
         "type": "string",

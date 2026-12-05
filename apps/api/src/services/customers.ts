@@ -1,6 +1,11 @@
 // Customers module boundary: lookup by exact email, the customer's coupons with their usage,
 // and counter updates (only through this module).
-import { type CouponRules, checkCouponAvailability, couponUsesRemaining } from '@fena/domain';
+import {
+  type CouponRules,
+  type CouponUsage,
+  checkCouponAvailability,
+  couponUsesRemaining,
+} from '@fena/domain';
 import { type Coupon, type CustomerLookupResponse, type ProductCategory } from '@fena/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import { type Executor } from '../db/client.js';
@@ -18,20 +23,26 @@ export async function findCustomerByEmail(
   return row ?? null;
 }
 
-/** Uses that count against maxUses: reserved or redeemed redemptions. */
+/** Uses that count against maxUses (reserved or redeemed) and how many of them are redeemed. */
+export type CouponWithUsage = CouponRow & Required<CouponUsage>;
+
 const usedCount = sql<number>`(SELECT count(*)::int FROM coupon_redemptions r
   WHERE r.coupon_id = ${coupons.id} AND r.status IN ('reserved', 'redeemed'))`;
+const redeemedCount = sql<number>`(SELECT count(*)::int FROM coupon_redemptions r
+  WHERE r.coupon_id = ${coupons.id} AND r.status = 'redeemed')`;
 
 export async function loadCustomerCoupons(
   exec: Executor,
   customerId: string,
-): Promise<(CouponRow & { used: number })[]> {
+): Promise<CouponWithUsage[]> {
   return exec
-    .select({ coupon: coupons, used: usedCount })
+    .select({ coupon: coupons, used: usedCount, redeemed: redeemedCount })
     .from(coupons)
     .where(eq(coupons.customerId, customerId))
     .orderBy(coupons.code)
-    .then((rows) => rows.map((r) => ({ ...r.coupon, used: Number(r.used) })));
+    .then((rows) =>
+      rows.map((r) => ({ ...r.coupon, used: Number(r.used), redeemed: Number(r.redeemed) })),
+    );
 }
 
 /** The customer's coupon with this code, optionally locked for the order transaction. */
@@ -40,7 +51,7 @@ export async function findCustomerCoupon(
   customerId: string,
   code: string,
   lock: boolean,
-): Promise<(CouponRow & { used: number }) | null> {
+): Promise<CouponWithUsage | null> {
   const query = exec
     .select()
     .from(coupons)
@@ -49,10 +60,11 @@ export async function findCustomerCoupon(
   const [row] = lock ? await query.for('update') : await query;
   if (!row) return null;
   // Counted after the row lock, so two orders cannot both see the last use as free.
-  const result = await exec.execute<{ n: number }>(
-    sql`SELECT count(*)::int AS n FROM coupon_redemptions WHERE coupon_id = ${row.id} AND status IN ('reserved', 'redeemed')`,
+  const result = await exec.execute<{ used: number; redeemed: number }>(
+    sql`SELECT count(*)::int AS used, count(*) FILTER (WHERE status = 'redeemed')::int AS redeemed
+      FROM coupon_redemptions WHERE coupon_id = ${row.id} AND status IN ('reserved', 'redeemed')`,
   );
-  return { ...row, used: result.rows[0]?.n ?? 0 };
+  return { ...row, used: result.rows[0]?.used ?? 0, redeemed: result.rows[0]?.redeemed ?? 0 };
 }
 
 export function toCouponRules(row: CouponRow): CouponRules {
@@ -69,9 +81,9 @@ export function toCouponRules(row: CouponRow): CouponRules {
   };
 }
 
-export function toCouponView(row: CouponRow & { used: number }, now: Date): Coupon {
+export function toCouponView(row: CouponWithUsage, now: Date): Coupon {
   const rules = toCouponRules(row);
-  const usage = { used: row.used };
+  const usage = { used: row.used, redeemed: row.redeemed };
   return {
     code: row.code,
     discountPercentage: row.discountPercentage,

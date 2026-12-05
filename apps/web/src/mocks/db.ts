@@ -12,6 +12,7 @@ import {
   checkCouponAvailability,
   type CouponRequest,
   type CouponRules,
+  type CouponUsage,
   isOverdue,
   orderStatusFor,
   productAvailability,
@@ -301,18 +302,37 @@ export class MockDb {
     return this.productView(product, currency, deliveryCountry);
   }
 
-  private couponView(coupon: MockCoupon): Coupon {
+  private couponView(email: string, coupon: MockCoupon): Coupon {
     const { used, ...rest } = coupon;
     return {
       ...rest,
       usesRemaining: Math.max(0, coupon.maxUses - used),
-      unavailableReason: checkCouponAvailability(couponRules(coupon), { used }, this.now()),
+      unavailableReason: checkCouponAvailability(
+        couponRules(coupon),
+        this.couponUsage(email, coupon),
+        this.now(),
+      ),
     };
+  }
+
+  /** Like the API: uses taken, and how many of them are paid (the rest are held by open orders). */
+  private couponUsage(email: string, coupon: MockCoupon): CouponUsage {
+    let held = 0;
+    for (const stored of this.orders.values()) {
+      if (
+        stored.email === email &&
+        stored.couponCode === coupon.code &&
+        stored.order.orderStatus === 'open'
+      ) {
+        held += 1;
+      }
+    }
+    return { used: coupon.used, redeemed: Math.max(0, coupon.used - held) };
   }
 
   lookupCustomer(email: string): CustomerLookupResponse {
     const { customer, coupons } = this.customer(email);
-    return { customer, coupons: coupons.map((c) => this.couponView(c)) };
+    return { customer, coupons: coupons.map((c) => this.couponView(email, c)) };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -367,7 +387,7 @@ export class MockDb {
         currency,
         lines: pricingLines,
         coupon: request,
-        usage: { used: found?.used ?? 0 },
+        usage: found ? this.couponUsage(email, found) : { used: 0 },
         now,
       });
     };

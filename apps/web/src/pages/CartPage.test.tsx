@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockDb } from '../mocks/db';
-import { aliceSession, renderApp } from '../test/renderApp';
+import { ALICE, aliceSession, renderApp } from '../test/renderApp';
 
 const desk = { productId: 'prod-desk', quantity: 2 };
 const headphones = { productId: 'prod-headphones', quantity: 1 };
@@ -49,6 +49,25 @@ describe('CartPage', () => {
     const furn = screen.getByRole('radio', { name: /FURN10/ });
     expect(furn).toBeEnabled();
     expect(furn.closest('label')).toHaveTextContent('Saves £20.00');
+  });
+
+  it('says a coupon held by an unpaid order is held, and a paid one is used', async () => {
+    const place = (couponCode: string) => {
+      const request = { email: ALICE, lines: [desk], couponCode };
+      const { expectedTotal } = mockDb.preview(ALICE, request);
+      mockDb.createOrder({ ...request, expectedTotal }, `key-${couponCode}`);
+    };
+    place('FURN10'); // left unpaid: the use is only reserved
+    place('FREE100'); // zero total: paid at once, the use is redeemed
+
+    renderApp({ path: '/cart', session: aliceSession(), cart: { lines: [desk] } });
+    expect(await screen.findByTestId('coupon-reason-FURN10')).toHaveTextContent(
+      'This coupon is held by an unpaid order. Pay that order, or it will be released when the order expires.',
+    );
+    expect(screen.getByTestId('coupon-reason-FREE100')).toHaveTextContent(
+      'This coupon has already been used.',
+    );
+    expect(screen.getByRole('radio', { name: /FURN10/ })).toBeDisabled();
   });
 
   it('applies a coupon and shows the discount in the totals', async () => {

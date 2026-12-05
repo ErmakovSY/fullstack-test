@@ -26,6 +26,11 @@ export interface CouponRules {
 /** Uses taken by other orders: coupon_redemptions rows that are `reserved` or `redeemed`. */
 export interface CouponUsage {
   used: number;
+  /**
+   * How many of `used` are `redeemed` (paid). The rest are reserved by open, unpaid orders and come
+   * back if those orders expire. Omitted means every use is treated as redeemed.
+   */
+  redeemed?: number;
 }
 
 export interface CouponLine {
@@ -88,7 +93,10 @@ export function couponUsesRemaining(coupon: CouponRules, usage: CouponUsage): nu
 }
 
 /**
- * Basket-independent checks, in order: INVALID_COUPON, EXPIRED, NOT_STARTED, USAGE_LIMIT_REACHED.
+ * Basket-independent checks, in order: INVALID_COUPON, EXPIRED, NOT_STARTED, then
+ * USAGE_LIMIT_REACHED or COUPON_RESERVED. With no use left, COUPON_RESERVED means at least one use
+ * is only reserved by an open (unpaid) order and comes back if that order expires;
+ * USAGE_LIMIT_REACHED means every use is redeemed.
  * Used by the customer lookup to mark coupons that cannot be used whatever the basket.
  */
 export function checkCouponAvailability(
@@ -100,7 +108,10 @@ export function checkCouponAvailability(
   if (coupon.expired) return 'EXPIRED';
   if (coupon.validUntil !== null && now.getTime() >= coupon.validUntil.getTime()) return 'EXPIRED';
   if (coupon.validFrom !== null && now.getTime() < coupon.validFrom.getTime()) return 'NOT_STARTED';
-  if (couponUsesRemaining(coupon, usage) === 0) return 'USAGE_LIMIT_REACHED';
+  if (couponUsesRemaining(coupon, usage) === 0) {
+    const redeemed = usage.redeemed ?? usage.used;
+    return redeemed >= coupon.maxUses ? 'USAGE_LIMIT_REACHED' : 'COUPON_RESERVED';
+  }
   return null;
 }
 
@@ -114,7 +125,7 @@ export function isLineEligible(couponCategory: ProductCategory, lineCategory: Pr
  *
  * `coupon` is null when the code does not belong to this customer (COUPON_NOT_FOUND). Checks run
  * in a fixed order and the first failure is returned: INVALID_COUPON, EXPIRED, NOT_STARTED,
- * USAGE_LIMIT_REACHED, CATEGORY_MISMATCH, MIN_SUBTOTAL_NOT_MET.
+ * USAGE_LIMIT_REACHED or COUPON_RESERVED, CATEGORY_MISMATCH, MIN_SUBTOTAL_NOT_MET.
  *
  * Discount = eligible net subtotal × percentage, rounded half-up, capped at maxDiscountMinor, then
  * spread over the eligible lines in proportion to their net with largest-remainder rounding, so

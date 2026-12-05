@@ -104,6 +104,8 @@ export function couponReasonMessage(
       return 'This coupon is not valid yet.';
     case 'USAGE_LIMIT_REACHED':
       return 'This coupon has already been used.';
+    case 'COUPON_RESERVED':
+      return 'This coupon is held by an unpaid order. Pay that order, or it will be released when the order expires.';
     case 'CATEGORY_MISMATCH':
       return coupon?.category
         ? `Only for ${coupon.category} items, and none are in your cart.`

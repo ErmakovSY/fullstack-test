@@ -58,6 +58,27 @@ describe('evaluateCoupon: reason codes', () => {
     });
   });
 
+  it('COUPON_RESERVED when no use is left but some are only reserved by unpaid orders', () => {
+    const lines = [furniture(1000)];
+    expect(evaluateCoupon(coupon(), lines, { used: 1, redeemed: 0 }, NOW)).toEqual({
+      ok: false,
+      reason: 'COUPON_RESERVED',
+    });
+    expect(evaluateCoupon(coupon(), lines, { used: 1, redeemed: 1 }, NOW)).toMatchObject({
+      reason: 'USAGE_LIMIT_REACHED',
+    });
+    const multi = coupon({ maxUses: 2 });
+    // One paid, one held: the held use can still come back.
+    expect(evaluateCoupon(multi, lines, { used: 2, redeemed: 1 }, NOW)).toMatchObject({
+      reason: 'COUPON_RESERVED',
+    });
+    expect(evaluateCoupon(multi, lines, { used: 2, redeemed: 2 }, NOW)).toMatchObject({
+      reason: 'USAGE_LIMIT_REACHED',
+    });
+    // Uses left: reservations do not matter.
+    expect(evaluateCoupon(multi, lines, { used: 1, redeemed: 0 }, NOW).ok).toBe(true);
+  });
+
   it('CATEGORY_MISMATCH when no line is in the coupon category', () => {
     const furnitureOnly = coupon({ category: 'furniture' });
     expect(evaluateCoupon(furnitureOnly, [electronics(1000)], unused, NOW)).toEqual({
@@ -273,6 +294,12 @@ describe('coupon data and availability helpers', () => {
     expect(checkCouponAvailability(coupon({ expired: true }), unused, NOW)).toBe('EXPIRED');
     expect(checkCouponAvailability(coupon({ validFrom: ms(1) }), unused, NOW)).toBe('NOT_STARTED');
     expect(checkCouponAvailability(coupon(), { used: 1 }, NOW)).toBe('USAGE_LIMIT_REACHED');
+    expect(checkCouponAvailability(coupon(), { used: 1, redeemed: 1 }, NOW)).toBe(
+      'USAGE_LIMIT_REACHED',
+    );
+    expect(checkCouponAvailability(coupon(), { used: 1, redeemed: 0 }, NOW)).toBe(
+      'COUPON_RESERVED',
+    );
     expect(checkCouponAvailability(coupon({ discountPercentage: 150 }), unused, NOW)).toBe(
       'INVALID_COUPON',
     );

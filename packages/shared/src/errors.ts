@@ -6,8 +6,8 @@ import { z } from 'zod';
  * (status 200) and in a 422 `COUPON_REJECTED` error on order creation.
  *
  * Checked in this order, first failure wins: INVALID_COUPON, EXPIRED, NOT_STARTED,
- * USAGE_LIMIT_REACHED, CATEGORY_MISMATCH, MIN_SUBTOTAL_NOT_MET. COUPON_NOT_FOUND means the code
- * does not belong to this customer.
+ * USAGE_LIMIT_REACHED or COUPON_RESERVED, CATEGORY_MISMATCH, MIN_SUBTOTAL_NOT_MET.
+ * COUPON_NOT_FOUND means the code does not belong to this customer.
  */
 export const COUPON_REASON_CODES = [
   'COUPON_NOT_FOUND',
@@ -15,13 +15,14 @@ export const COUPON_REASON_CODES = [
   'EXPIRED',
   'NOT_STARTED',
   'USAGE_LIMIT_REACHED',
+  'COUPON_RESERVED',
   'CATEGORY_MISMATCH',
   'MIN_SUBTOTAL_NOT_MET',
 ] as const;
 export const CouponReasonCodeSchema = z.enum(COUPON_REASON_CODES).meta({
   id: 'CouponReasonCode',
   description:
-    'COUPON_NOT_FOUND: not this customer’s code. INVALID_COUPON: bad coupon data (discount outside 1–100%). EXPIRED: expired flag set or validUntil passed. NOT_STARTED: before validFrom. USAGE_LIMIT_REACHED: maxUses taken by reserved or redeemed orders. CATEGORY_MISMATCH: no line in the coupon category. MIN_SUBTOTAL_NOT_MET: eligible net subtotal below minSubtotalMinor.',
+    'COUPON_NOT_FOUND: not this customer’s code. INVALID_COUPON: bad coupon data (discount outside 1–100%). EXPIRED: expired flag set or validUntil passed. NOT_STARTED: before validFrom. USAGE_LIMIT_REACHED: every use (maxUses) redeemed by paid orders. COUPON_RESERVED: no use left, but at least one is only reserved by an open unpaid order and comes back if that order expires. CATEGORY_MISMATCH: no line in the coupon category. MIN_SUBTOTAL_NOT_MET: eligible net subtotal below minSubtotalMinor.',
 });
 export type CouponReasonCode = z.infer<typeof CouponReasonCodeSchema>;
 

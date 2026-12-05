@@ -428,6 +428,13 @@ describe('order creation', () => {
         )
       ).status,
     ).toBe('redeemed');
+    // Paid, so the single-use coupon is used up (not merely held).
+    const again = await preview({
+      email: FX.coupons,
+      couponCode: 'FREE100',
+      lines: [{ productId: 'fx_chair', quantity: 1 }],
+    });
+    expect(again.body.coupon?.reason).toBe('USAGE_LIMIT_REACHED');
     expect((await one<{ type: string }>(sql`SELECT type FROM outbox_events`)).type).toBe(
       'OrderPaid',
     );
@@ -479,7 +486,7 @@ describe('concurrency', () => {
         .every(
           (r) =>
             (r.body as ApiError & { details: { reason: string } }).details.reason ===
-            'USAGE_LIMIT_REACHED',
+            'COUPON_RESERVED',
         ),
     ).toBe(true);
     expect(
@@ -599,7 +606,7 @@ describe('list, detail and expiry on read', () => {
     expect((await counters(FX.coupons)).abandoned_orders_count).toBe(1);
   });
 
-  it('a single-use coupon cannot be used by a second order', async () => {
+  it('a single-use coupon held by an unpaid order is reported as reserved, not used', async () => {
     expect(
       (
         await placeOrder({
@@ -614,7 +621,14 @@ describe('list, detail and expiry on read', () => {
       couponCode: 'PLAIN10',
       lines: [{ productId: 'fx_mug', quantity: 1 }],
     });
-    expect(second.body.coupon?.reason).toBe('USAGE_LIMIT_REACHED');
+    expect(second.body.coupon?.reason).toBe('COUPON_RESERVED');
+    const lookup = await api.post<CustomerLookupResponse>('/api/v1/customers/lookup', {
+      email: FX.coupons,
+    });
+    expect(lookup.body.coupons.find((c) => c.code === 'PLAIN10')).toMatchObject({
+      usesRemaining: 0,
+      unavailableReason: 'COUPON_RESERVED',
+    });
   });
 
   it('lists newest first with cursor pagination and expires overdue orders in the list', async () => {

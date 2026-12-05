@@ -46,7 +46,7 @@ export const CouponSchema = z
     usesRemaining: z.number().int().min(0),
     /**
      * Basket-independent reason the coupon cannot be used now (INVALID_COUPON, EXPIRED,
-     * NOT_STARTED, USAGE_LIMIT_REACHED), or null. Basket-dependent checks are in the preview.
+     * NOT_STARTED, USAGE_LIMIT_REACHED, COUPON_RESERVED), or null. Basket-dependent checks are in the preview.
      */
     unavailableReason: CouponReasonCodeSchema.nullable(),
   })

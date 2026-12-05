@@ -27,7 +27,7 @@ import { type Executor } from '../db/client.js';
 import { productTaxCategories, products } from '../db/schema.js';
 import { AppError } from '../errors.js';
 import {
-  type CouponRow,
+  type CouponWithUsage,
   type CustomerRow,
   findCustomerCoupon,
   loadCustomerCoupons,
@@ -122,9 +122,15 @@ export async function loadBasket(
   return { currency, deliveryCountry, lines };
 }
 
+/** A coupon code from the request, with its row and usage; row is null when not this customer's. */
+export interface RequestedCoupon {
+  code: string;
+  row: CouponWithUsage | null;
+}
+
 export function priceWith(
   basket: Basket,
-  coupon: { code: string; row: CouponRow | null; used: number } | null,
+  coupon: RequestedCoupon | null,
   now: Date,
 ): CalculateOrderResult<BasketLine> {
   return calculateOrder({
@@ -133,7 +139,7 @@ export function priceWith(
     coupon: coupon
       ? { code: coupon.code, rules: coupon.row ? toCouponRules(coupon.row) : null }
       : null,
-    usage: { used: coupon?.used ?? 0 },
+    usage: { used: coupon?.row?.used ?? 0, redeemed: coupon?.row?.redeemed ?? 0 },
     now,
   });
 }
@@ -144,10 +150,10 @@ export async function loadRequestedCoupon(
   customer: CustomerRow,
   code: string | null | undefined,
   lock: boolean,
-): Promise<{ code: string; row: CouponRow | null; used: number } | null> {
+): Promise<RequestedCoupon | null> {
   if (!code) return null;
   const row = await findCustomerCoupon(exec, customer.id, code, lock);
-  return { code, row, used: row?.used ?? 0 };
+  return { code, row };
 }
 
 /** POST /orders/preview: no locks, no writes. */
@@ -184,7 +190,7 @@ export async function buildPreview(
 
   const couponOptions: CouponOption[] = (await loadCustomerCoupons(exec, customer.id)).map(
     (row) => {
-      const option = priceWith(basket, { code: row.code, row, used: row.used }, now);
+      const option = priceWith(basket, { code: row.code, row }, now);
       return option.ok
         ? {
             code: row.code,

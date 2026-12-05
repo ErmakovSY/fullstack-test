@@ -506,7 +506,8 @@ REFUND_NOT_ALLOWED. `apiError(code, message, details?, requestId?)` builds valid
 mocks too).
 
 Coupon reason codes (`COUPON_REASON_CODES`), checked in this order, first failure wins:
-INVALID_COUPON, EXPIRED, NOT_STARTED, USAGE_LIMIT_REACHED, CATEGORY_MISMATCH,
+INVALID_COUPON, EXPIRED, NOT_STARTED, USAGE_LIMIT_REACHED or COUPON_RESERVED (no use left but one is
+only held by an open unpaid order), CATEGORY_MISMATCH,
 MIN_SUBTOTAL_NOT_MET; COUPON_NOT_FOUND = not this customer's code.
 
 ### Mock Service Worker handlers from the schemas
@@ -561,7 +562,8 @@ response with the endpoint's response schema to get the same guarantee at runtim
    this basket (for the selector). Create with a rejected coupon is 422 COUPON_REJECTED. Preview
    lines carry `insufficientStock` (create would be 409 OUT_OF_STOCK).
 2. **Customer lookup** returns each coupon's rules, `usesRemaining` and a basket-independent
-   `unavailableReason` (INVALID_COUPON, EXPIRED, NOT_STARTED, USAGE_LIMIT_REACHED or null).
+   `unavailableReason` (INVALID_COUPON, EXPIRED, NOT_STARTED, USAGE_LIMIT_REACHED, COUPON_RESERVED or
+   null).
 3. **Lines**: repeated products are merged; a merged quantity above 99 is a 400 (not clamped);
    at most 50 distinct lines. Email is neither trimmed nor lowercased (exact match).
 4. **Statuses**: order status is derived from payment status (`pending→open`,
